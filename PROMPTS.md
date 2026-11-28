@@ -93,3 +93,36 @@ including returning 403 (not a redirect) for logged-in users without the right r
 Verified in the browser: generating codes, Faculty signup with a code, the code showing
 as used by that user, used and made-up codes refused with no account created, blank code
 still creating a Student, and 403 / login redirect for non-Admins and visitors.
+
+## 4. Phase 4: Create a post (Pending, visible to owner) (2026-11-28)
+
+**Prompt:**
+> /implement @prd/lost-and-found.md @plans/lost-and-found.md Implement phase 4
+
+**Result:** `Item` and `Tag` models in the `items` app (type, title, description, fixed
+campus locations, date lost/found, optional photo under `items/`, status defaulting to
+PENDING, owner, created_at, optional tags), with a data migration that inserts the six
+fixed tags in every database, including the test one. A login-required create page
+(`/items/new/`) with Lost/Found toggle buttons, a native date picker capped at today,
+category checkboxes and photo upload; saving forces the owner and PENDING status and
+redirects to the new detail page with a "waiting for review" message. Validation: dates
+after today's campus-local date and impossible dates are refused, photos must be real
+images (Pillow) and 5 MB or smaller. A detail page (`/items/<pk>/`) showing photo, type,
+status badge, location, date, categories and description, with pending posts returning
+404 to everyone except the owner, Faculty and the Admin (`Item.is_visible_to`). My posts
+now lists the user's own posts, including pending ones, with status badges, and the
+side menu's "Post an item" button links to the form. Shared conftest fixtures (student,
+other student, faculty, admin, `make_item`) were added. Three behaviors were built
+test-first (form creates a PENDING item owned by the user, future dates refused,
+pending detail 404 rules), plus normal tests for impossible dates, photo type and size,
+the tag migration, the login redirect, the date picker limit and My posts.
+
+**My review:** Approved the three TDD behaviors and each RED test before implementation.
+For the future-date test the AI had written the validator early, so it removed it to get
+a genuine RED, then restored it. During browser checks I reported that picking an old
+date (Aug 15, 1968) showed a "can't be in the future" message; the AI confirmed the
+server accepts that date and found the always-visible help text under the date field
+read like an error, so it was reworded to "The day you lost or found it." Verified in
+the browser: login prompt for visitors, form fields and errors, creating a post with a
+photo and tags, My posts, and 404 for visitors and other Students on a pending post
+while the owner, Faculty and Admin can see it.

@@ -1,0 +1,4 @@
+{% if item.status == "PENDING" %}<span class="badge text-bg-warning">Pending review</span>
+{% elif item.status == "OPEN" %}<span class="badge text-bg-primary">Open</span>
+{% elif item.status == "CLAIMED" %}<span class="badge text-bg-info">Claimed</span>
+{% else %}<span class="badge text-bg-secondary">Returned</span>{% endif %}

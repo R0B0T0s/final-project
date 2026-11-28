@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block title %}{{ item.title }} · Campus Lost &amp; Found{% endblock %}
+
+{% block content %}
+  <a class="small text-decoration-none" href="{% url 'items:list' %}"><i class="bi bi-arrow-left"></i> Back to Browse</a>
+  <div class="card shadow-sm mt-2">
+    <div class="row g-0">
+      <div class="col-md-5">
+        {% if item.photo %}
+          <img src="{{ item.photo.url }}" class="img-fluid rounded-start w-100 item-photo" alt="Photo of {{ item.title }}">
+        {% else %}
+          <div class="item-photo-placeholder rounded-start d-flex align-items-center justify-content-center text-body-secondary">
+            <i class="bi bi-image fs-1"></i>
+          </div>
+        {% endif %}
+      </div>
+      <div class="col-md-7">
+        <div class="card-body p-4">
+          <div class="d-flex flex-wrap gap-2 mb-2">
+            <span class="badge {% if item.type == 'LOST' %}text-bg-danger{% else %}text-bg-success{% endif %}">{{ item.get_type_display }}</span>
+            {% include "items/partials/status_badge.html" %}
+          </div>
+          <h1 class="h3">{{ item.title }}</h1>
+          <dl class="row small mb-3">
+            <dt class="col-sm-4">Location</dt><dd class="col-sm-8">{{ item.get_location_display }}</dd>
+            <dt class="col-sm-4">Date {{ item.get_type_display|lower }}</dt><dd class="col-sm-8">{{ item.date|date:"M j, Y" }}</dd>
+            <dt class="col-sm-4">Categories</dt>
+            <dd class="col-sm-8">
+              {% for tag in item.tags.all %}<span class="badge rounded-pill text-bg-light border me-1">{{ tag.name }}</span>{% empty %}<span class="text-body-secondary">None</span>{% endfor %}
+            </dd>
+            <dt class="col-sm-4">Posted</dt><dd class="col-sm-8">{{ item.created_at|date:"M j, Y g:i A" }}</dd>
+          </dl>
+          <p class="mb-0" style="white-space: pre-line">{{ item.description }}</p>
+          {% if item.status == "PENDING" and user == item.owner %}
+            <div class="alert alert-warning small mt-4 mb-0"><i class="bi bi-hourglass-split me-1"></i> This post is waiting for Faculty review. Only you and moderators can see it.</div>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

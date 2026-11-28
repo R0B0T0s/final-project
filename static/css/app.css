@@ -17,3 +17,14 @@
   color: #fff;
   background: rgba(255, 255, 255, 0.08);
 }
+
+/* Item photos: fixed-height cover image, or a neutral placeholder. */
+.item-photo,
+.item-photo-placeholder {
+  height: 320px;
+  object-fit: cover;
+}
+
+.item-photo-placeholder {
+  background: #e9ecef;
+}

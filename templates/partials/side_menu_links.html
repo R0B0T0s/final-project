@@ -1,5 +1,5 @@
 {# Shared by the desktop side rail and the mobile top bar. Links to pages from later phases are placeholders. #}
-<a class="btn btn-primary btn-sm my-3 mt-md-0" href="#" aria-disabled="true"><i class="bi bi-plus-lg"></i> Post an item</a>
+<a class="btn btn-primary btn-sm my-3 mt-md-0" href="{% url 'items:create' %}"><i class="bi bi-plus-lg"></i> Post an item</a>
 <ul class="nav nav-pills flex-column gap-1 mb-auto">
   <li><a class="nav-link{% if request.path == browse_url %} active{% endif %}" href="{{ browse_url }}"><i class="bi bi-grid me-2"></i>Browse</a></li>
   {% if user.is_authenticated %}
