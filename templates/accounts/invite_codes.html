@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}Invite codes · Campus Lost &amp; Found{% endblock %}
+
+{% block content %}
+  <div class="d-flex align-items-center mb-3">
+    <h1 class="h4 mb-0">Invite codes</h1>
+    <form method="post" class="ms-auto">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i> Generate code</button>
+    </form>
+  </div>
+  <p class="text-body-secondary small">Give a code to a faculty member. Entering it at signup creates a Faculty account. Each code works once.</p>
+  <div class="card shadow-sm">
+    {% if codes %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr><th>Code</th><th>Status</th><th>Created</th><th>Used by</th><th>Used at</th></tr>
+          </thead>
+          <tbody>
+            {% for code in codes %}
+              <tr>
+                <td><code class="user-select-all">{{ code.code }}</code></td>
+                <td>
+                  {% if code.is_used %}<span class="badge text-bg-secondary">Used</span>
+                  {% else %}<span class="badge text-bg-success">Unused</span>{% endif %}
+                </td>
+                <td class="small">{{ code.created_at|date:"M j, Y g:i A" }}</td>
+                <td>{% if code.is_used %}{{ code.used_by.username|default:"(deleted user)" }}{% else %}<span class="text-body-secondary">—</span>{% endif %}</td>
+                <td class="small">{% if code.used_at %}{{ code.used_at|date:"M j, Y g:i A" }}{% else %}<span class="text-body-secondary">—</span>{% endif %}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="card-body text-body-secondary"><i class="bi bi-ticket-perforated me-1"></i> No invite codes yet.</div>
+    {% endif %}
+  </div>
+{% endblock %}

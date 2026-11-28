@@ -69,3 +69,27 @@ for login, logout, `next` redirects, GET logout being refused and mismatched pas
 Verified in the browser: visitor menu, login prompt on `/my/posts/`, signup form fields
 and error handling, Student role in the admin site, logout, redirect back to `next`
 after login, and the mobile top bar.
+
+## 3. Phase 3: Admin invite codes and Faculty signup (2026-11-28)
+
+**Prompt:**
+> /implement @prd/lost-and-found.md @plans/lost-and-found.md Implement phase 3
+
+**Result:** An `InviteCode` model (unique code from `secrets.token_urlsafe`, created_by,
+created_at, used_by, used_at; one-time, no expiry) with its migration and an admin-site
+registration. A reusable `role_required(...)` decorator in `accounts/decorators.py`
+(visitors go to login, other roles get 403) protecting the Admin-only
+`/accounts/invites/` page, which lists codes as Unused/Used with who used them and when,
+and generates new codes by POST. The signup form gained an optional invite-code field:
+blank creates a Student, a valid unused code creates a Faculty account and marks the
+code used in the same transaction, and a wrong or used code shows a form error and
+creates no account. The side menu's Admin "Invite codes" link now points to the real
+page. Three behaviors were built test-first (Admin-only access, valid code creates
+Faculty and uses the code, wrong/used code refused), plus normal tests for code
+uniqueness, the used/unused list, the signup field and the Admin-only menu link.
+
+**My review:** Approved the three TDD behaviors and each RED test before implementation,
+including returning 403 (not a redirect) for logged-in users without the right role.
+Verified in the browser: generating codes, Faculty signup with a code, the code showing
+as used by that user, used and made-up codes refused with no account created, blank code
+still creating a Student, and 403 / login redirect for non-Admins and visitors.

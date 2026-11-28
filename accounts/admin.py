@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from .models import User
+from .models import InviteCode, User
 
 
 @admin.register(User)
@@ -13,3 +13,9 @@ class AppUserAdmin(UserAdmin):
     fieldsets = UserAdmin.fieldsets + (
         ("Lost and Found", {"fields": ("role", "suspended_until")}),
     )
+
+
+@admin.register(InviteCode)
+class InviteCodeAdmin(admin.ModelAdmin):
+    list_display = ("code", "created_by", "created_at", "used_by", "used_at")
+    readonly_fields = ("code", "created_at")
