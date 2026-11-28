@@ -158,6 +158,51 @@ class Item(models.Model):
             self.save(update_fields=["status"])
         return claim
 
+    def edit(self, user, **changes):
+        """Owner edits a PENDING or OPEN post; an OPEN post goes back to review.
+
+        `changes` maps field names (e.g. a form's cleaned_data) to new values.
+        """
+        self.check_can_edit(user)
+        tags = changes.pop("tags", None)
+        with transaction.atomic():
+            for name, value in changes.items():
+                # save_form_data handles file fields (a cleared photo is False).
+                self._meta.get_field(name).save_form_data(self, value)
+            self.status = self.Status.PENDING
+            self.save()
+            if tags is not None:
+                self.tags.set(tags)
+
+    def check_can_edit(self, user):
+        if user != self.owner:
+            raise ValidationError("Only the poster can edit this post.")
+        if not self.can_be_edited:
+            raise ValidationError(
+                "This post can't be edited once it has been claimed or returned."
+            )
+
+    def delete_by(self, user):
+        """Owner deletes their post (not while CLAIMED); the Admin always can.
+        Claims are deleted with the item (cascade)."""
+        self.check_can_delete(user)
+        self.delete()
+
+    def check_can_delete(self, user):
+        if user.role == user.Role.ADMIN:
+            return
+        if user != self.owner:
+            raise ValidationError("Only the poster or the Admin can delete this post.")
+        if self.status == self.Status.CLAIMED:
+            raise ValidationError(
+                "This item has an active claim. Mark it returned or reject the "
+                "claim before deleting it."
+            )
+
+    @property
+    def can_be_edited(self):
+        return self.status in (self.Status.PENDING, self.Status.OPEN)
+
     @property
     def claim_button_label(self):
         """Wording that fits the post: owners claim Found items, finders Lost ones."""

@@ -232,3 +232,34 @@ log-in prompt, type-appropriate button wording, blank-note refusal, claiming, pr
 visitors, other students and Faculty, the owner panel and badge, reject claim (with the
 re-claim block and a third user's claim), mark returned, Admin overrides, My claims
 statuses, and the badge changing with rejection notices.
+
+## 8. Phase 8: Edit and delete posts (2026-11-28)
+
+**Prompt:**
+> /implement @prd/lost-and-found.md @plans/lost-and-found.md Implement phase 8
+
+**Result:** Two new `Item` rules. `edit(user, **changes)` lets only the owner edit, and
+only while the post is Pending or Open. It applies each change through the model field
+(so clearing a photo works), sets tags if given, and always puts the post back to
+Pending, so an edited Open post leaves Browse until a moderator approves it again.
+`delete_by(user)` always lets the Admin delete. It refuses anyone other than the owner,
+and refuses the owner while the post is Claimed (they must mark it returned or reject
+the claim first). Claims cascade with the item. `check_can_edit` and `check_can_delete`
+hold the rules so views and templates can ask before acting. `/items/<pk>/edit/` is
+login-required, reuses the create form with edit wording, and refuses non-owners and
+locked posts on GET as well as POST. `/items/<pk>/delete/` is login-required and
+POST-only, and redirects to My posts. A new owner-actions panel on the detail page shows
+Edit and Delete only when allowed, "Delete (Admin)" for the Admin, and a short note
+explaining why a claimed or returned post is locked. Three behaviors were built
+test-first (the edit rules, the delete rules, and editing an Open post through the real
+edit page taking it off Browse). Normal tests cover login redirects, delete being
+POST-only, edit refusals for non-owners, claimed posts and hidden pending posts, the
+delete view (including after rejecting a claim and Admin delete), and button visibility.
+
+**My review:** Approved the three TDD behaviors and each test before implementation. In
+each cycle the AI first added a stub (an empty model method, or a view that showed the
+form without saving) so the test failed on an assertion, then wrote the real code.
+Verified in the browser: editing pending and open posts (the open one returned to the
+review queue and left Browse), Edit/Delete hidden while claimed, the edit URL refusing
+claimed posts and non-owners, deleting after rejecting a claim, Delete without Edit on
+returned posts, Admin delete of a claimed post, and the login redirect.

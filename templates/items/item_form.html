@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 
-{% block title %}Post an item · Campus Lost &amp; Found{% endblock %}
+{% block title %}{% if item %}Edit post{% else %}Post an item{% endif %} · Campus Lost &amp; Found{% endblock %}
 
 {% block content %}
   <div class="row justify-content-center">
     <div class="col-lg-8 col-xl-7">
       <div class="card shadow-sm">
         <div class="card-body p-4">
-          <h1 class="h4 mb-1">Post an item</h1>
-          <p class="small text-body-secondary mb-4">Your post is reviewed by Faculty before it appears on Browse.</p>
+          <h1 class="h4 mb-1">{% if item %}Edit post{% else %}Post an item{% endif %}</h1>
+          <p class="small text-body-secondary mb-4">{% if item.status == "OPEN" %}Saving changes sends your post back to Faculty review; it leaves Browse until it is approved again.{% elif item %}Your post is still waiting for Faculty review.{% else %}Your post is reviewed by Faculty before it appears on Browse.{% endif %}</p>
           <form method="post" enctype="multipart/form-data" novalidate>
             {% csrf_token %}
             {% for error in form.non_field_errors %}
@@ -54,8 +54,8 @@
             {% endfor %}
 
             <div class="d-flex gap-2">
-              <button type="submit" class="btn btn-primary">Submit for review</button>
-              <a class="btn btn-outline-secondary" href="{% url 'items:list' %}">Cancel</a>
+              <button type="submit" class="btn btn-primary">{% if item %}Save changes{% else %}Submit for review{% endif %}</button>
+              <a class="btn btn-outline-secondary" href="{% if item %}{{ item.get_absolute_url }}{% else %}{% url 'items:list' %}{% endif %}">Cancel</a>
             </div>
           </form>
         </div>

@@ -56,6 +56,55 @@ def item_create(request):
     return render(request, "items/item_form.html", {"form": form})
 
 
+@login_required
+def item_edit(request, pk):
+    """The owner edits a PENDING or OPEN post with the create form."""
+    item = get_object_or_404(Item, pk=pk)
+    if not item.is_visible_to(request.user):
+        raise Http404("No item matches the given query.")
+    try:
+        item.check_can_edit(request.user)
+    except ValidationError as error:
+        messages.error(request, _error_message(error))
+        return redirect(item)
+    if request.method == "POST":
+        form = ItemForm(request.POST, request.FILES, instance=item)
+        if form.is_valid():
+            was_open = item.status == Item.Status.OPEN
+            try:
+                item.edit(request.user, **form.cleaned_data)
+            except ValidationError as error:
+                messages.error(request, _error_message(error))
+            else:
+                messages.success(
+                    request,
+                    "Changes saved. Your post is back in review and will be public "
+                    "again once approved."
+                    if was_open
+                    else "Changes saved. Your post is still waiting for review.",
+                )
+            return redirect(item)
+    else:
+        form = ItemForm(instance=item)
+    return render(request, "items/item_form.html", {"form": form, "item": item})
+
+
+@require_POST
+@login_required
+def item_delete(request, pk):
+    item = get_object_or_404(Item, pk=pk)
+    if not item.is_visible_to(request.user):
+        raise Http404("No item matches the given query.")
+    title = item.title
+    try:
+        item.delete_by(request.user)
+    except ValidationError as error:
+        messages.error(request, _error_message(error))
+        return redirect(item)
+    messages.success(request, f"Deleted “{title}”.")
+    return redirect("items:my_posts")
+
+
 def item_detail(request, pk):
     item = get_object_or_404(Item.objects.select_related("owner"), pk=pk)
     if not item.is_visible_to(request.user):
@@ -89,8 +138,19 @@ def item_detail(request, pk):
             and not (my_claim and my_claim.status == Claim.Status.REJECTED)
         ),
         "claim_form": ClaimForm(),
+        "can_edit": is_owner and item.can_be_edited,
+        "can_delete": user.is_authenticated and _allowed(item.check_can_delete, user),
     }
     return render(request, "items/item_detail.html", context)
+
+
+def _allowed(check, user):
+    """True if an Item check_can_* rule lets this user act."""
+    try:
+        check(user)
+    except ValidationError:
+        return False
+    return True
 
 
 @role_required(*MODERATORS)
