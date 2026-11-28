@@ -28,3 +28,9 @@
 .item-photo-placeholder {
   background: #e9ecef;
 }
+
+/* Listing cards: uniform photo height across the grid. */
+.item-card-photo {
+  height: 160px;
+  object-fit: cover;
+}

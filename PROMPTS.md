@@ -126,3 +126,34 @@ read like an error, so it was reworded to "The day you lost or found it." Verifi
 the browser: login prompt for visitors, form fields and errors, creating a post with a
 photo and tags, My posts, and 404 for visitors and other Students on a pending post
 while the owner, Faculty and Admin can see it.
+
+## 5. Phase 5: Moderation: review queue, approve and reject (2026-11-28)
+
+**Prompt:**
+> /implement @prd/lost-and-found.md @plans/lost-and-found.md Implement phase 5
+
+**Result:** A `RejectionNotice` model (recipient, item title, reason, rejected_by,
+created_at, dismissed) with its migration and an admin-site registration. `Item.approve()`
+and `Item.reject()` model methods share one check: the reviewer must be Faculty or the
+Admin, must not own the post, and the post must be PENDING. Approve sets it to OPEN;
+reject requires a non-blank reason and, in one transaction, creates the notice and
+deletes the item. A Faculty/Admin-only review queue (`/review/`, oldest first) with
+Approve and Reject-with-reason controls (hidden on the moderator's own posts), the same
+controls on a pending item's detail page for other moderators, and POST-only approve /
+reject views that flash the model's error message and redirect (approve can return to a
+safe `next` URL). The Browse page now lists Open items as photo cards. My posts shows
+undismissed rejection notices with the reason and a POST Dismiss action limited to the
+recipient. The Faculty "Review queue" link in the side menu points to the real page.
+Three behaviors were built test-first (approve PENDING → OPEN and refuse non-pending,
+reject needs a reason and deletes the item with a notice, no self-moderation for
+Faculty or Admin), plus normal tests for the Student role check, pending-only reject,
+queue and action access, POST-only actions, the `next` redirect, the detail-page and
+queue controls, the public listing, notices and dismissal, and the menu link.
+
+**My review:** Approved the three TDD behaviors and each RED test before implementation.
+The AI noted that cascading claim deletion on reject can't be tested until the Claim
+model exists (Phase 7), and chose not to show the moderator's username on the poster's
+rejection notice. Verified in the browser: role-based menu link, 403 / login redirect on
+the queue, approving from the queue and from the detail page, the item becoming public,
+reject with blank and real reasons, the notice and Dismiss on My posts, and moderators
+unable to review their own posts.

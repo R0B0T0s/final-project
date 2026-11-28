@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block title %}Review queue · Campus Lost &amp; Found{% endblock %}
+
+{% block content %}
+  <div class="d-flex align-items-center mb-3">
+    <h1 class="h4 mb-0">Review queue</h1>
+    <span class="badge text-bg-warning ms-2">{{ items|length }} pending</span>
+  </div>
+  <p class="text-body-secondary small">New and edited posts wait here until a moderator approves them. Rejecting a post deletes it and tells the poster your reason. You can't review your own posts.</p>
+  <div class="card shadow-sm">
+    {% if items %}
+      <div class="list-group list-group-flush">
+        {% for item in items %}
+          <div class="list-group-item py-3">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+              <span class="badge {% if item.type == 'LOST' %}text-bg-danger{% else %}text-bg-success{% endif %}">{{ item.get_type_display }}</span>
+              <a class="fw-semibold" href="{{ item.get_absolute_url }}">{{ item.title }}</a>
+              <span class="small text-body-secondary ms-auto">by {{ item.owner.username }} · {{ item.created_at|date:"M j, Y g:i A" }}</span>
+            </div>
+            <div class="small text-body-secondary mb-2">
+              {{ item.get_location_display }} · {{ item.date|date:"M j, Y" }}
+              {% for tag in item.tags.all %}<span class="badge rounded-pill text-bg-light border ms-1">{{ tag.name }}</span>{% endfor %}
+            </div>
+            <p class="small mb-2 text-truncate">{{ item.description }}</p>
+            {% if item.owner == user %}
+              <div class="small text-body-secondary"><i class="bi bi-person-lock me-1"></i> Your post. Another moderator must review it.</div>
+            {% else %}
+              {% include "items/partials/moderation_actions.html" %}
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="card-body text-body-secondary"><i class="bi bi-check2-all me-1"></i> Nothing to review. All caught up!</div>
+    {% endif %}
+  </div>
+{% endblock %}

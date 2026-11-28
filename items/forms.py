@@ -45,3 +45,19 @@ class ItemForm(forms.ModelForm):
         self.fields["type"].choices = Item.Type.choices
         # Stop the date picker offering future days (the model still checks).
         self.fields["date"].widget.attrs["max"] = timezone.localdate().isoformat()
+
+
+class RejectForm(forms.Form):
+    """A moderator's reason for rejecting a pending post (shown to the poster)."""
+
+    reason = forms.CharField(
+        widget=forms.Textarea(
+            attrs={
+                "class": "form-control form-control-sm",
+                "rows": 2,
+                "placeholder": "Reason (shown to the poster)",
+                "aria-label": "Reason for rejecting",
+                "required": True,
+            }
+        ),
+    )

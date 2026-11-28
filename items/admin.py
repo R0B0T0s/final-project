@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Item, Tag
+from .models import Item, RejectionNotice, Tag
 
 
 @admin.register(Item)
@@ -13,3 +13,8 @@ class ItemAdmin(admin.ModelAdmin):
 
 
 admin.site.register(Tag)
+
+
+@admin.register(RejectionNotice)
+class RejectionNoticeAdmin(admin.ModelAdmin):
+    list_display = ("item_title", "recipient", "rejected_by", "created_at", "dismissed")

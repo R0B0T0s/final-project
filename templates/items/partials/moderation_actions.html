@@ -1,0 +1,13 @@
+{# Approve / Reject-with-reason controls for a pending post. Needs `item`, `reject_form`; optional `next`. #}
+<div class="d-flex flex-wrap gap-2 align-items-start">
+  <form method="post" action="{% url 'items:approve' item.pk %}">
+    {% csrf_token %}
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-check-lg me-1"></i> Approve</button>
+  </form>
+  <form method="post" action="{% url 'items:reject' item.pk %}" class="flex-grow-1 d-flex gap-2 align-items-start">
+    {% csrf_token %}
+    <div class="flex-grow-1">{{ reject_form.reason }}</div>
+    <button type="submit" class="btn btn-outline-danger btn-sm text-nowrap"><i class="bi bi-x-lg me-1"></i> Reject</button>
+  </form>
+</div>

@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 from django.urls import reverse
 from django.utils import timezone
 
@@ -82,6 +82,40 @@ class Item(models.Model):
     def get_absolute_url(self):
         return reverse("items:detail", args=[self.pk])
 
+    def _check_can_moderate(self, moderator, action):
+        """Shared rules for approve/reject: a pending post, reviewed by a
+        Faculty member or the Admin who isn't the poster."""
+        if moderator.role not in (moderator.Role.FACULTY, moderator.Role.ADMIN):
+            raise ValidationError(f"Only Faculty and the Admin can {action} posts.")
+        if moderator == self.owner:
+            raise ValidationError(
+                f"You can't {action} your own post; another moderator must review it."
+            )
+        if self.status != self.Status.PENDING:
+            raise ValidationError(f"Only posts waiting for review can be {action}d.")
+
+    def approve(self, moderator):
+        """Faculty/Admin approval: PENDING → OPEN, making the post public."""
+        self._check_can_moderate(moderator, "approve")
+        self.status = self.Status.OPEN
+        self.save(update_fields=["status"])
+
+    def reject(self, moderator, reason):
+        """Faculty/Admin rejection: delete the post and tell the poster why."""
+        self._check_can_moderate(moderator, "reject")
+        reason = (reason or "").strip()
+        if not reason:
+            raise ValidationError("Please give a reason for rejecting this post.")
+        with transaction.atomic():
+            notice = RejectionNotice.objects.create(
+                recipient=self.owner,
+                item_title=self.title,
+                reason=reason,
+                rejected_by=moderator,
+            )
+            self.delete()
+        return notice
+
     def is_visible_to(self, user):
         """Pending posts are seen only by their owner, Faculty and the Admin."""
         if self.status != self.Status.PENDING:
@@ -92,3 +126,29 @@ class Item(models.Model):
             user.Role.FACULTY,
             user.Role.ADMIN,
         )
+
+
+class RejectionNotice(models.Model):
+    """Tells a poster their post was rejected, and why. The item itself is gone."""
+
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="rejection_notices",
+    )
+    item_title = models.CharField(max_length=100)
+    reason = models.TextField()
+    rejected_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="rejections_made",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    dismissed = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+
+    def __str__(self):
+        return f"Rejected: {self.item_title}"

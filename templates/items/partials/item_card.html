@@ -1,0 +1,20 @@
+{# One listing card: photo (or placeholder), type, status, title, location and date. #}
+<div class="card h-100 shadow-sm">
+  {% if item.photo %}
+    <img src="{{ item.photo.url }}" class="card-img-top item-card-photo" alt="Photo of {{ item.title }}">
+  {% else %}
+    <div class="card-img-top item-card-photo item-photo-placeholder d-flex align-items-center justify-content-center text-body-secondary">
+      <i class="bi bi-image fs-2"></i>
+    </div>
+  {% endif %}
+  <div class="card-body">
+    <div class="d-flex flex-wrap gap-1 mb-2">
+      <span class="badge {% if item.type == 'LOST' %}text-bg-danger{% else %}text-bg-success{% endif %}">{{ item.get_type_display }}</span>
+      {% include "items/partials/status_badge.html" %}
+    </div>
+    <h2 class="h6 card-title mb-1"><a class="stretched-link text-decoration-none text-body" href="{{ item.get_absolute_url }}">{{ item.title }}</a></h2>
+    <div class="small text-body-secondary">
+      <i class="bi bi-geo-alt"></i> {{ item.get_location_display }} · {{ item.date|date:"M j, Y" }}
+    </div>
+  </div>
+</div>
