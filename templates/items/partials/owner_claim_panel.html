@@ -1,0 +1,22 @@
+{# The active claim and its private note, with Mark returned / Reject claim. Only for the poster and the Admin. Needs `item`, `active_claim`. #}
+<div class="border border-info rounded p-3 mt-4 bg-info-subtle">
+  <div class="small fw-semibold mb-2">
+    <i class="bi bi-person-raised-hand me-1"></i>
+    {{ active_claim.claimant.username }} says “{{ item.claim_button_label }}” · {{ active_claim.created_at|date:"M j, Y g:i A" }}
+  </div>
+  <blockquote class="small bg-body rounded border p-2 mb-2" style="white-space: pre-line">{{ active_claim.message }}</blockquote>
+  <p class="small text-body-secondary mb-3">
+    {% if is_owner %}This note is private to you (and the Admin).{% else %}Admin view: this note is private to the poster and you.{% endif %}
+    Check the details, then arrange the handoff.
+  </p>
+  <div class="d-flex flex-wrap gap-2">
+    <form method="post" action="{% url 'items:mark_returned' item.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-check2-circle me-1"></i> Mark returned</button>
+    </form>
+    <form method="post" action="{% url 'items:reject_claim' item.pk %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-x-circle me-1"></i> Reject claim</button>
+    </form>
+  </div>
+</div>

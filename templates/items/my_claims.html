@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}My claims · Campus Lost &amp; Found{% endblock %}
+
+{% block content %}
+  <h1 class="h4 mb-3">My claims</h1>
+  <div class="card shadow-sm">
+    {% if claims %}
+      <div class="list-group list-group-flush">
+        {% for claim in claims %}
+          <a class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-3" href="{{ claim.item.get_absolute_url }}">
+            <div class="flex-grow-1">
+              <div class="fw-semibold">{{ claim.item.title }}</div>
+              <div class="small text-body-secondary">
+                {{ claim.item.get_type_display }} · {{ claim.item.get_location_display }} · claimed {{ claim.created_at|date:"M j, Y" }}
+              </div>
+            </div>
+            {% if claim.status == "ACTIVE" %}<span class="badge text-bg-info">Active</span>
+            {% elif claim.status == "ACCEPTED" %}<span class="badge text-bg-success">Accepted</span>
+            {% else %}<span class="badge text-bg-secondary">Rejected</span>{% endif %}
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="card-body text-body-secondary">
+        <i class="bi bi-inbox me-1"></i> You haven't claimed anything yet. <a href="{% url 'items:list' %}">Browse items</a>.
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}

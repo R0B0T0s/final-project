@@ -63,6 +63,21 @@ class RejectForm(forms.Form):
     )
 
 
+class ClaimForm(forms.Form):
+    """A claimant's private note: visible only to the poster and the Admin."""
+
+    message = forms.CharField(
+        label="Private note to the poster",
+        help_text=(
+            "Describe something only the owner (or finder) would know, and say "
+            "how to reach you. Only the poster and the Admin can read this."
+        ),
+        widget=forms.Textarea(
+            attrs={"class": "form-control", "rows": 3, "required": True}
+        ),
+    )
+
+
 class ListingFilterForm(forms.Form):
     """The Browse page's filter panel and sort dropdown (all GET parameters).
 

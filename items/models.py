@@ -116,6 +116,67 @@ class Item(models.Model):
             self.delete()
         return notice
 
+    def claim(self, user, message):
+        """Any logged-in non-owner claims an OPEN item with a private note."""
+        if user == self.owner:
+            raise ValidationError("You can't claim your own post.")
+        if self.status != self.Status.OPEN:
+            raise ValidationError("Only open items can be claimed.")
+        if self.claims.filter(claimant=user, status=Claim.Status.REJECTED).exists():
+            raise ValidationError(
+                "The poster already rejected your claim on this item, "
+                "so you can't claim it again."
+            )
+        message = (message or "").strip()
+        if not message:
+            raise ValidationError(
+                "Please add a note with identifying details and how to reach you."
+            )
+        with transaction.atomic():
+            claim = Claim.objects.create(item=self, claimant=user, message=message)
+            self.status = self.Status.CLAIMED
+            self.save(update_fields=["status"])
+        return claim
+
+    def reject_claim(self, user):
+        """Owner or Admin rejects the active claim: claim REJECTED, item OPEN."""
+        claim = self._active_claim_for(user, "reject the claim on")
+        with transaction.atomic():
+            claim.status = Claim.Status.REJECTED
+            claim.save(update_fields=["status"])
+            self.status = self.Status.OPEN
+            self.save(update_fields=["status"])
+        return claim
+
+    def mark_returned(self, user):
+        """Owner or Admin confirms the handoff: claim ACCEPTED, item RETURNED."""
+        claim = self._active_claim_for(user, "mark returned")
+        with transaction.atomic():
+            claim.status = Claim.Status.ACCEPTED
+            claim.save(update_fields=["status"])
+            self.status = self.Status.RETURNED
+            self.save(update_fields=["status"])
+        return claim
+
+    @property
+    def claim_button_label(self):
+        """Wording that fits the post: owners claim Found items, finders Lost ones."""
+        return "This is mine" if self.type == self.Type.FOUND else "I found this"
+
+    def _active_claim_for(self, user, action):
+        """Shared rules for settling a claim: the poster or the Admin, acting on
+        a CLAIMED item. Returns the item's active claim."""
+        if user != self.owner and user.role != user.Role.ADMIN:
+            raise ValidationError(f"Only the poster or the Admin can {action} this.")
+        claim = self.active_claim
+        if self.status != self.Status.CLAIMED or claim is None:
+            raise ValidationError("This item doesn't have an active claim.")
+        return claim
+
+    @property
+    def active_claim(self):
+        return self.claims.filter(status=Claim.Status.ACTIVE).first()
+
     def is_visible_to(self, user):
         """Pending posts are seen only by their owner, Faculty and the Admin."""
         if self.status != self.Status.PENDING:
@@ -152,3 +213,38 @@ class RejectionNotice(models.Model):
 
     def __str__(self):
         return f"Rejected: {self.item_title}"
+
+
+class Claim(models.Model):
+    """Someone saying "this is mine" (Found post) or "I found this" (Lost post).
+
+    The message is private: only the poster and the Admin see it.
+    """
+
+    class Status(models.TextChoices):
+        ACTIVE = "ACTIVE", "Active"
+        REJECTED = "REJECTED", "Rejected"
+        ACCEPTED = "ACCEPTED", "Accepted"
+
+    item = models.ForeignKey(Item, on_delete=models.CASCADE, related_name="claims")
+    claimant = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="claims",
+    )
+    message = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(max_length=10, choices=Status, default=Status.ACTIVE)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["item"],
+                condition=models.Q(status="ACTIVE"),
+                name="one_active_claim_per_item",
+            )
+        ]
+
+    def __str__(self):
+        return f"Claim on {self.item} by {self.claimant}"

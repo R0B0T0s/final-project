@@ -10,9 +10,9 @@ from django.views.decorators.http import require_POST
 
 from accounts.decorators import role_required
 
-from .forms import ItemForm, ListingFilterForm, RejectForm
+from .forms import ClaimForm, ItemForm, ListingFilterForm, RejectForm
 from .listing import PER_PAGE, filter_items
-from .models import Item, RejectionNotice
+from .models import Claim, Item, RejectionNotice
 
 Role = get_user_model().Role
 MODERATORS = (Role.FACULTY, Role.ADMIN)
@@ -62,12 +62,33 @@ def item_detail(request, pk):
         raise Http404("No item matches the given query.")
     user = request.user
     is_moderator = user.is_authenticated and user.role in MODERATORS
+    is_owner = user == item.owner
+    is_admin = user.is_authenticated and user.role == Role.ADMIN
+    # Claimant identity and the private note are only for the poster and the Admin.
+    can_manage_claim = is_owner or is_admin
+    my_claim = None
+    if user.is_authenticated and not is_owner:
+        my_claim = item.claims.filter(claimant=user).first()
     context = {
         "item": item,
+        "is_owner": is_owner,
         "can_moderate": (
-            is_moderator and item.status == Item.Status.PENDING and user != item.owner
+            is_moderator and item.status == Item.Status.PENDING and not is_owner
         ),
         "reject_form": RejectForm(),
+        "active_claim": (
+            item.active_claim
+            if can_manage_claim and item.status == Item.Status.CLAIMED
+            else None
+        ),
+        "my_claim": my_claim,
+        "can_claim": (
+            user.is_authenticated
+            and not is_owner
+            and item.status == Item.Status.OPEN
+            and not (my_claim and my_claim.status == Claim.Status.REJECTED)
+        ),
+        "claim_form": ClaimForm(),
     }
     return render(request, "items/item_detail.html", context)
 
@@ -123,10 +144,18 @@ def item_reject(request, pk):
 
 @login_required
 def my_posts(request):
-    """The user's own posts (including pending ones) and rejection notices."""
+    """The user's own posts (including pending ones), claims waiting on them,
+    and rejection notices."""
     items = request.user.items.prefetch_related("tags")
     notices = request.user.rejection_notices.filter(dismissed=False)
-    return render(request, "items/my_posts.html", {"items": items, "notices": notices})
+    needs_action = Claim.objects.filter(
+        item__owner=request.user, status=Claim.Status.ACTIVE
+    ).select_related("item", "claimant")
+    return render(
+        request,
+        "items/my_posts.html",
+        {"items": items, "notices": notices, "needs_action": needs_action},
+    )
 
 
 @require_POST
@@ -137,3 +166,59 @@ def dismiss_notice(request, pk):
     notice.save(update_fields=["dismissed"])
     messages.info(request, "Notice dismissed.")
     return redirect("items:my_posts")
+
+
+@login_required
+def my_claims(request):
+    """Every claim the user has made, with its status."""
+    claims = request.user.claims.select_related("item")
+    return render(request, "items/my_claims.html", {"claims": claims})
+
+
+def _run_item_action(request, item, action, success_message):
+    """Call an Item lifecycle method, flash the outcome and go back to the item."""
+    try:
+        action()
+    except ValidationError as error:
+        messages.error(request, _error_message(error))
+    else:
+        messages.success(request, success_message)
+    return redirect(item)
+
+
+@require_POST
+@login_required
+def item_claim(request, pk):
+    item = get_object_or_404(Item, pk=pk)
+    if not item.is_visible_to(request.user):
+        raise Http404("No item matches the given query.")
+    return _run_item_action(
+        request,
+        item,
+        lambda: item.claim(request.user, request.POST.get("message", "")),
+        "Your claim was sent. The poster will see your note and can reach out.",
+    )
+
+
+@require_POST
+@login_required
+def item_reject_claim(request, pk):
+    item = get_object_or_404(Item, pk=pk)
+    return _run_item_action(
+        request,
+        item,
+        lambda: item.reject_claim(request.user),
+        "Claim rejected. The item is open again.",
+    )
+
+
+@require_POST
+@login_required
+def item_mark_returned(request, pk):
+    item = get_object_or_404(Item, pk=pk)
+    return _run_item_action(
+        request,
+        item,
+        lambda: item.mark_returned(request.user),
+        f"Marked “{item.title}” as returned.",
+    )

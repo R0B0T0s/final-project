@@ -35,6 +35,18 @@
           {% if item.status == "PENDING" and user == item.owner %}
             <div class="alert alert-warning small mt-4 mb-0"><i class="bi bi-hourglass-split me-1"></i> This post is waiting for Faculty review. Only you and moderators can see it.</div>
           {% endif %}
+          {% if active_claim %}
+            {% include "items/partials/owner_claim_panel.html" %}
+          {% elif my_claim.status == "ACTIVE" %}
+            <div class="alert alert-info small mt-4 mb-0"><i class="bi bi-hourglass-split me-1"></i> You claimed this item. The poster can see your note and will reach out. Follow it on <a href="{% url 'items:my_claims' %}">My claims</a>.</div>
+          {% elif my_claim.status == "ACCEPTED" %}
+            <div class="alert alert-success small mt-4 mb-0"><i class="bi bi-check2-circle me-1"></i> The poster marked this item returned to you.</div>
+          {% elif my_claim.status == "REJECTED" %}
+            <div class="alert alert-secondary small mt-4 mb-0"><i class="bi bi-x-circle me-1"></i> The poster rejected your claim on this item, so you can't claim it again.</div>
+          {% endif %}
+          {% if can_claim or not user.is_authenticated and item.status == "OPEN" %}
+            {% include "items/partials/claim_form.html" %}
+          {% endif %}
           {% if can_moderate %}
             <div class="border rounded p-3 mt-4 bg-body-tertiary">
               <div class="small fw-semibold mb-2"><i class="bi bi-shield-check me-1"></i> Moderation · posted by {{ item.owner.username }}</div>

@@ -1,0 +1,15 @@
+{# Claim form for a logged-in non-owner on an Open item, or a login prompt for visitors. Needs `item`, `claim_form`. #}
+<div class="border rounded p-3 mt-4 bg-body-tertiary">
+  {% if user.is_authenticated %}
+    <form method="post" action="{% url 'items:claim' item.pk %}">
+      {% csrf_token %}
+      <label class="form-label small fw-semibold" for="{{ claim_form.message.id_for_label }}">{{ claim_form.message.label }}</label>
+      {{ claim_form.message }}
+      <div class="form-text mb-2">{{ claim_form.message.help_text }}</div>
+      <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-hand-index-thumb me-1"></i> {{ item.claim_button_label }}</button>
+    </form>
+  {% else %}
+    <i class="bi bi-lock me-1"></i>
+    <a href="{% url 'accounts:login' %}?next={{ request.path|urlencode }}">Log in</a> to say “{{ item.claim_button_label }}”.
+  {% endif %}
+</div>

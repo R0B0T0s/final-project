@@ -193,3 +193,42 @@ produce different orders. Verified in the browser: default Open view, search (in
 "library" location matches), each filter, category OR, all sorts, 12-per-page paging that
 keeps filters, the URL updating, refresh/Back/bookmarks, Clear filters, and the
 small-screen layout.
+
+## 7. Phase 7: Claim workflow, My claims and the nav badge (2026-11-28)
+
+**Prompt:**
+> /implement @prd/lost-and-found.md @plans/lost-and-found.md Implement phase 7
+
+**Result:** A `Claim` model (item, claimant, private message, created time, status
+Active / Rejected / Accepted) that cascades with its item. A database constraint allows
+at most one active claim per item. Three new `Item` methods hold the rules.
+`claim(user, message)` refuses the owner, non-Open items, a blank note, and anyone whose
+earlier claim on that item was rejected. A valid claim creates an Active claim and moves
+the item to Claimed. `reject_claim` (claim Rejected, item back to Open) and
+`mark_returned` (claim Accepted, item Returned) share one check: the user must be the
+poster or the Admin, and the item must have an active claim. Three thin POST-only,
+login-required views call these methods, flash the result and redirect to the item. The
+detail page shows:
+- a claim form whose wording fits the post ("This is mine" on Found, "I found this" on
+  Lost), or a log-in link for visitors
+- an owner/Admin panel with the claimant, the private note, Mark returned and Reject
+  claim
+- the claimant's own claim status
+Everyone else sees only the Claimed badge. `/my/claims/` lists the user's claims with
+their statuses, and My posts gained a "Claims waiting on you" section. A context
+processor adds the "My posts (N)" badge to every page: items with an active claim plus
+undismissed rejection notices. Three behaviors were built test-first (claim rules,
+reject claim reopening the item and blocking that claimant, the badge count). Normal
+tests cover Mark returned, Admin overrides, other users being refused, needing an active
+claim, cascade delete, POST-only and login redirects, Pending items returning 404 for
+claims, button wording, note privacy for visitors, students and Faculty, the claimant's
+view, My claims, the needs-action list and the badge in the menu.
+
+**My review:** Approved the three TDD behaviors and each test before implementation. In
+each cycle the AI first added a stub so the test failed on an assertion (not on a missing
+method), then wrote the real code. For the badge, the AI also added a small visitor test
+that already passed against the stub and said so. Verified in the browser: the visitor
+log-in prompt, type-appropriate button wording, blank-note refusal, claiming, privacy for
+visitors, other students and Faculty, the owner panel and badge, reject claim (with the
+re-claim block and a third user's claim), mark returned, Admin overrides, My claims
+statuses, and the badge changing with rejection notices.
