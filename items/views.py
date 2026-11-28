@@ -2,6 +2,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
+from django.core.paginator import Paginator
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -9,7 +10,8 @@ from django.views.decorators.http import require_POST
 
 from accounts.decorators import role_required
 
-from .forms import ItemForm, RejectForm
+from .forms import ItemForm, ListingFilterForm, RejectForm
+from .listing import PER_PAGE, filter_items
 from .models import Item, RejectionNotice
 
 Role = get_user_model().Role
@@ -21,9 +23,17 @@ def _error_message(error):
 
 
 def item_list(request):
-    """Public Browse page: approved Open items. Filters arrive in Phase 6."""
-    items = Item.objects.filter(status=Item.Status.OPEN).prefetch_related("tags")
-    return render(request, "items/item_list.html", {"items": items})
+    """Public Browse page: search, filter, sort and paginate approved items.
+
+    HTMX requests from the filter form get only the results partial; normal
+    requests (and HTMX history restores) get the full page around it.
+    """
+    form = ListingFilterForm(request.GET)
+    page_obj = Paginator(filter_items(form), PER_PAGE).get_page(request.GET.get("page"))
+    context = {"form": form, "page_obj": page_obj}
+    if request.htmx and not request.htmx.history_restore_request:
+        return render(request, "items/partials/results.html", context)
+    return render(request, "items/item_list.html", context)
 
 
 @login_required

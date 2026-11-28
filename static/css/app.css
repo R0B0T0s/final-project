@@ -34,3 +34,13 @@
   height: 160px;
   object-fit: cover;
 }
+
+/* Browse: sort dropdown width, and dim results while HTMX loads new ones. */
+.listing-sort {
+  width: 190px;
+}
+
+#filters.htmx-request #results {
+  opacity: 0.5;
+  transition: opacity 0.2s;
+}

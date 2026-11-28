@@ -61,3 +61,82 @@ class RejectForm(forms.Form):
             }
         ),
     )
+
+
+class ListingFilterForm(forms.Form):
+    """The Browse page's filter panel and sort dropdown (all GET parameters).
+
+    Every field is optional; an unknown value for one field is simply ignored
+    (it falls back to that field's default) instead of failing the page.
+    """
+
+    STATUS_ALL = "ALL"
+    STATUS_CHOICES = [
+        (Item.Status.OPEN, "Open"),
+        (Item.Status.CLAIMED, "Claimed"),
+        (Item.Status.RETURNED, "Returned"),
+        (STATUS_ALL, "All"),
+    ]
+    SORT_CHOICES = [
+        ("newest", "Recently posted"),
+        ("oldest", "Oldest posted"),
+        ("date", "Date lost / found"),
+        ("title", "Title A–Z"),
+    ]
+    DEFAULTS = {"status": Item.Status.OPEN, "sort": "newest"}
+
+    q = forms.CharField(
+        required=False,
+        label="Search",
+        widget=forms.TextInput(
+            attrs={
+                "class": "form-control",
+                "type": "search",
+                "placeholder": "Search title, description, place…",
+                "aria-label": "Search",
+            }
+        ),
+    )
+    type = forms.ChoiceField(
+        required=False,
+        choices=[("", "Lost & Found")] + Item.Type.choices,
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    tag = forms.MultipleChoiceField(
+        required=False,
+        label="Category",
+        widget=forms.CheckboxSelectMultiple(attrs={"class": "form-check-input"}),
+    )
+    location = forms.ChoiceField(
+        required=False,
+        choices=[("", "Anywhere on campus")] + Item.Location.choices,
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    status = forms.ChoiceField(
+        required=False,
+        choices=STATUS_CHOICES,
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    sort = forms.ChoiceField(
+        required=False,
+        choices=SORT_CHOICES,
+        widget=forms.Select(
+            attrs={"class": "form-select form-select-sm", "aria-label": "Sort by"}
+        ),
+    )
+
+    def __init__(self, params, *args, **kwargs):
+        data = params.copy()
+        for name, value in self.DEFAULTS.items():
+            if not data.get(name):
+                data[name] = value
+        super().__init__(data, *args, **kwargs)
+        names = Tag.objects.values_list("name", flat=True)
+        self.fields["tag"].choices = [(name, name) for name in names]
+
+    def value(self, name):
+        """The cleaned value for one field, or its default if it was invalid."""
+        self.is_valid()
+        if name in self.cleaned_data:
+            return self.cleaned_data[name]
+        return self.DEFAULTS.get(name, self.fields[name].to_python(None))

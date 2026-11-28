@@ -3,20 +3,53 @@
 {% block title %}Browse · Campus Lost &amp; Found{% endblock %}
 
 {% block content %}
-  <div class="d-flex align-items-center mb-3">
-    <h1 class="h4 mb-0">Lost &amp; found items</h1>
-  </div>
-  {% if items %}
-    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xxl-4 g-3">
-      {% for item in items %}
-        <div class="col">{% include "items/partials/item_card.html" %}</div>
-      {% endfor %}
+  {# A normal GET form, so everything works without HTMX. With HTMX it swaps #}
+  {# only #results and pushes the URL, so refresh/Back/bookmarks keep filters. #}
+  <form id="filters" method="get" action="{% url 'items:list' %}"
+        hx-get="{% url 'items:list' %}" hx-target="#results" hx-push-url="true"
+        hx-sync="this:replace"
+        hx-trigger="submit, change, input changed delay:400ms from:#{{ form.q.id_for_label }}">
+    <div class="row g-4">
+      <aside class="col-lg-4 col-xl-3">
+        <div class="card shadow-sm">
+          <div class="card-body">
+            <h2 class="h6 text-uppercase text-body-secondary mb-3">Filter</h2>
+            <div class="mb-3">{{ form.q }}</div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold" for="{{ form.type.id_for_label }}">Type</label>
+              {{ form.type }}
+            </div>
+            <fieldset class="mb-3">
+              <legend class="form-label small fw-semibold">Category</legend>
+              {% for checkbox in form.tag %}
+                <div class="form-check">
+                  {{ checkbox.tag }}
+                  <label class="form-check-label" for="{{ checkbox.id_for_label }}">{{ checkbox.choice_label }}</label>
+                </div>
+              {% endfor %}
+              <div class="form-text">Shows items with <i>any</i> checked category.</div>
+            </fieldset>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold" for="{{ form.location.id_for_label }}">Location</label>
+              {{ form.location }}
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-semibold" for="{{ form.status.id_for_label }}">Status</label>
+              {{ form.status }}
+            </div>
+            <noscript><button class="btn btn-primary btn-sm w-100 mb-2" type="submit">Apply filters</button></noscript>
+            <a class="btn btn-outline-secondary btn-sm w-100" href="{% url 'items:list' %}?sort={{ form.sort.value|urlencode }}">Clear filters</a>
+          </div>
+        </div>
+      </aside>
+
+      <main class="col-lg-8 col-xl-9">
+        <div class="d-flex align-items-center mb-3 gap-2">
+          <h1 class="h4 mb-0 me-auto">Lost &amp; found items</h1>
+          <div class="listing-sort">{{ form.sort }}</div>
+        </div>
+        <div id="results">{% include "items/partials/results.html" %}</div>
+      </main>
     </div>
-  {% else %}
-    <div class="card shadow-sm">
-      <div class="card-body text-body-secondary">
-        <i class="bi bi-inbox me-1"></i> No open items right now.
-      </div>
-    </div>
-  {% endif %}
+  </form>
 {% endblock %}

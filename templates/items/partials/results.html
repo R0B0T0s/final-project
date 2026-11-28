@@ -1,0 +1,54 @@
+{# Listing results: count, card grid and pagination. Returned alone to HTMX. #}
+{% with paginator=page_obj.paginator %}
+  <p class="small text-body-secondary mb-2">
+    {% if paginator.count %}
+      Showing {{ page_obj.start_index }}–{{ page_obj.end_index }} of {{ paginator.count }} item{{ paginator.count|pluralize }}
+    {% else %}
+      0 items
+    {% endif %}
+  </p>
+
+  {% if page_obj.object_list %}
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-3 row-cols-xxl-4 g-3">
+      {% for item in page_obj %}
+        <div class="col">{% include "items/partials/item_card.html" %}</div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="card shadow-sm">
+      <div class="card-body text-body-secondary">
+        <i class="bi bi-inbox me-1"></i> No items match these filters.
+      </div>
+    </div>
+  {% endif %}
+
+  {% if page_obj.has_other_pages %}
+    {# Each link keeps every current filter (including repeated tags) and only changes the page. #}
+    <nav class="mt-4" aria-label="Results pages">
+      <ul class="pagination justify-content-center">
+        {% if page_obj.has_previous %}
+          {% querystring page=page_obj.previous_page_number as prev_qs %}
+          <li class="page-item"><a class="page-link" href="{{ prev_qs }}" hx-get="{{ prev_qs }}" hx-target="#results" hx-push-url="true">Previous</a></li>
+        {% else %}
+          <li class="page-item disabled"><span class="page-link">Previous</span></li>
+        {% endif %}
+        {% for number in page_obj.paginator.get_elided_page_range %}
+          {% if number == page_obj.number %}
+            <li class="page-item active" aria-current="page"><span class="page-link">{{ number }}</span></li>
+          {% elif number == paginator.ELLIPSIS %}
+            <li class="page-item disabled"><span class="page-link">{{ number }}</span></li>
+          {% else %}
+            {% querystring page=number as page_qs %}
+            <li class="page-item"><a class="page-link" href="{{ page_qs }}" hx-get="{{ page_qs }}" hx-target="#results" hx-push-url="true">{{ number }}</a></li>
+          {% endif %}
+        {% endfor %}
+        {% if page_obj.has_next %}
+          {% querystring page=page_obj.next_page_number as next_qs %}
+          <li class="page-item"><a class="page-link" href="{{ next_qs }}" hx-get="{{ next_qs }}" hx-target="#results" hx-push-url="true">Next</a></li>
+        {% else %}
+          <li class="page-item disabled"><span class="page-link">Next</span></li>
+        {% endif %}
+      </ul>
+    </nav>
+  {% endif %}
+{% endwith %}

@@ -157,3 +157,39 @@ rejection notice. Verified in the browser: role-based menu link, 403 / login red
 the queue, approving from the queue and from the detail page, the item becoming public,
 reject with blank and real reasons, the notice and Dismiss on My posts, and moderators
 unable to review their own posts.
+
+## 6. Phase 6: Listing search, filter, sort and pagination with HTMX (2026-11-28)
+
+**Prompt:**
+> /implement @prd/lost-and-found.md @plans/lost-and-found.md Implement phase 6
+
+**Result:** A `ListingFilterForm` (search, type, category checkboxes by tag name,
+location, status Open / Claimed / Returned / All, and sort) whose defaults are Open and
+Recently posted. An invalid value for any field falls back to that field's default. A new
+`items/listing.py` module builds the query: it always excludes PENDING. Search is a
+case-insensitive whole-phrase match on title and description, and it also matches
+location labels. Tags are OR-ed with `distinct()`. Sorting uses a fixed mapping (Recently
+posted, Oldest posted, Date lost/found with a created-time tiebreak, Title A–Z ignoring
+case). The Browse view paginates 12 per page. On HTMX requests it returns only a results
+partial (count, card grid, pagination); normal requests and HTMX history restores get the
+full Layout D page. The filter panel is a plain GET form that also works without
+JavaScript. With HTMX it fires on change, and on typing after a 400 ms delay, swaps
+`#results` and pushes the URL. Pagination links use Django's `{% querystring %}`, so they
+keep every filter, including repeated tags. Back/Forward reloads from the server so the
+filter controls always match the URL. Three behaviors were built test-first (search with
+location-label matching, multi-tag OR without duplicates, pagination links keeping all
+filters). Normal tests cover the status filter and its fallback, the type and location
+filters, every sort option and the unknown-sort fallback, 12 per page with a bad page
+number, the HTMX partial versus the full page, and the panel reflecting the current
+filters.
+
+**My review:** Approved the three TDD behaviors and each test before implementation. The
+pagination test passed on its first run because the AI had already written the links
+with `{% querystring %}` while building the paginator. To prove the test could fail, the
+AI temporarily swapped in naive `?page=N` links, showed the assertion failure, then
+restored the template. While adding the sort tests, the AI corrected one of its own
+expected orders and changed the item dates so "Date lost/found" and "Recently posted"
+produce different orders. Verified in the browser: default Open view, search (including
+"library" location matches), each filter, category OR, all sorts, 12-per-page paging that
+keeps filters, the URL updating, refresh/Back/bookmarks, Clear filters, and the
+small-screen layout.
