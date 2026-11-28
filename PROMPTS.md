@@ -48,3 +48,24 @@ The AI found that `createsuperuser` asked for an email, so `REQUIRED_FIELDS` was
 emptied (accounts don't use email). Verified in the browser: Browse page shell, mobile
 top bar, Admin role on the superuser, role-based menu sections and terminal password
 reset.
+
+## 2. Phase 2: Student signup, login and logout (2026-11-28)
+
+**Prompt:**
+> /implement @prd/lost-and-found.md @plans/lost-and-found.md Implement phase 2
+
+**Result:** An `accounts` URL namespace with a signup page (Django's `UserCreationForm`
+adapted to the custom User, username + password only) that creates a Student, logs
+them in and redirects to Browse with a welcome message. Built-in login and logout views
+(logout is POST-only), `LOGIN_URL` / redirect settings, and a "Please log in to
+continue." prompt when a visitor is redirected to login with `next`. A login-required
+placeholder My posts page (`/my/posts/`) for Phase 4 to fill in. The side menu shows
+Log in / Sign up for visitors and the username with a Log out button when signed in.
+Three behaviors were built test-first (signup creates a logged-in Student with no email
+field, the login redirect with prompt, the login-state side menu), plus normal tests
+for login, logout, `next` redirects, GET logout being refused and mismatched passwords.
+
+**My review:** Approved the three TDD behaviors and each RED test before implementation.
+Verified in the browser: visitor menu, login prompt on `/my/posts/`, signup form fields
+and error handling, Student role in the admin site, logout, redirect back to `next`
+after login, and the mobile top bar.
