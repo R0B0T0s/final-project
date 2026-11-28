@@ -24,6 +24,16 @@ def other_student(db):
 
 
 @pytest.fixture
+def suspended_student(db):
+    User = get_user_model()
+    return User.objects.create_user(
+        username="suspended_student",
+        password="x",
+        suspended_until=timezone.now() + datetime.timedelta(days=7),
+    )
+
+
+@pytest.fixture
 def faculty(db):
     User = get_user_model()
     return User.objects.create_user(

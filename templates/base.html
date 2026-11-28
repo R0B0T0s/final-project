@@ -33,6 +33,13 @@
 
     <div class="flex-grow-1 bg-body-tertiary min-vh-100">
       <div class="container-fluid px-4 py-4">
+        {% if user.is_suspended %}
+          <div class="alert alert-dark small" role="status">
+            <i class="bi bi-slash-circle me-1"></i>
+            Your account is suspended {% if user.is_permanently_suspended %}permanently{% else %}until {{ user.suspended_until|date:"M j, Y g:i A" }}{% endif %}.
+            You can still browse, delete your posts, mark items returned and reject claims on your posts, but you can't post, edit, claim, report or moderate.
+          </div>
+        {% endif %}
         {% for message in messages %}
           <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags|default:'info' }}{% endif %} alert-dismissible fade show" role="alert">
             {{ message }}

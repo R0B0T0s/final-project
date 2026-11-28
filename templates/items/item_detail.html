@@ -50,6 +50,11 @@
           {% if is_owner or can_delete %}
             {% include "items/partials/owner_actions.html" %}
           {% endif %}
+          {% if can_report %}
+            <div class="small mt-4">
+              <a class="link-secondary" href="{% url 'accounts:report' item.owner.pk %}?next={{ request.path|urlencode }}"><i class="bi bi-flag me-1"></i>Report this poster</a>
+            </div>
+          {% endif %}
           {% if can_moderate %}
             <div class="border rounded p-3 mt-4 bg-body-tertiary">
               <div class="small fw-semibold mb-2"><i class="bi bi-shield-check me-1"></i> Moderation · posted by {{ item.owner.username }}</div>

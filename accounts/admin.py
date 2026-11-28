@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from .models import InviteCode, User
+from .models import AccountReport, InviteCode, User
 
 
 @admin.register(User)
@@ -19,3 +19,9 @@ class AppUserAdmin(UserAdmin):
 class InviteCodeAdmin(admin.ModelAdmin):
     list_display = ("code", "created_by", "created_at", "used_by", "used_at")
     readonly_fields = ("code", "created_at")
+
+
+@admin.register(AccountReport)
+class AccountReportAdmin(admin.ModelAdmin):
+    list_display = ("reported", "reporter", "status", "duration", "created_at")
+    list_filter = ("status",)

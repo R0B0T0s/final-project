@@ -23,7 +23,9 @@
               {% for tag in item.tags.all %}<span class="badge rounded-pill text-bg-light border ms-1">{{ tag.name }}</span>{% endfor %}
             </div>
             <p class="small mb-2 text-truncate">{{ item.description }}</p>
-            {% if item.owner == user %}
+            {% if user.is_suspended %}
+              <div class="small text-body-secondary"><i class="bi bi-slash-circle me-1"></i> Your account is suspended, so you can't approve or reject posts.</div>
+            {% elif item.owner == user %}
               <div class="small text-body-secondary"><i class="bi bi-person-lock me-1"></i> Your post. Another moderator must review it.</div>
             {% else %}
               {% include "items/partials/moderation_actions.html" %}

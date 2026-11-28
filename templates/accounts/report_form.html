@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block title %}Report {{ reported.username }} · Campus Lost &amp; Found{% endblock %}
+
+{% block content %}
+  <div class="row justify-content-center">
+    <div class="col-lg-6">
+      <div class="card shadow-sm">
+        <div class="card-body p-4">
+          <h1 class="h4"><i class="bi bi-flag me-1"></i> Report {{ reported.username }}</h1>
+          <p class="text-body-secondary small">The Admin reviews every report and can suspend accounts that break the rules.</p>
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="next" value="{{ next }}">
+            {% include "partials/form_fields.html" %}
+            <div class="d-flex gap-2">
+              <button type="submit" class="btn btn-danger"><i class="bi bi-send me-1"></i> Send report</button>
+              <a class="btn btn-outline-secondary" href="{{ cancel_url }}">Cancel</a>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

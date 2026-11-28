@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from accounts.decorators import role_required
+from accounts.decorators import not_suspended, role_required
 
 from .forms import ClaimForm, ItemForm, ListingFilterForm, RejectForm
 from .listing import PER_PAGE, filter_items
@@ -36,7 +36,7 @@ def item_list(request):
     return render(request, "items/item_list.html", context)
 
 
-@login_required
+@not_suspended
 def item_create(request):
     """Post a Lost or Found item. New posts wait for review (PENDING)."""
     if request.method == "POST":
@@ -56,7 +56,7 @@ def item_create(request):
     return render(request, "items/item_form.html", {"form": form})
 
 
-@login_required
+@not_suspended
 def item_edit(request, pk):
     """The owner edits a PENDING or OPEN post with the create form."""
     item = get_object_or_404(Item, pk=pk)
@@ -111,6 +111,8 @@ def item_detail(request, pk):
         raise Http404("No item matches the given query.")
     user = request.user
     is_moderator = user.is_authenticated and user.role in MODERATORS
+    # Suspended users can still settle their posts, but not add or change content.
+    is_suspended = user.is_authenticated and user.is_suspended
     is_owner = user == item.owner
     is_admin = user.is_authenticated and user.role == Role.ADMIN
     # Claimant identity and the private note are only for the poster and the Admin.
@@ -122,7 +124,10 @@ def item_detail(request, pk):
         "item": item,
         "is_owner": is_owner,
         "can_moderate": (
-            is_moderator and item.status == Item.Status.PENDING and not is_owner
+            is_moderator
+            and item.status == Item.Status.PENDING
+            and not is_owner
+            and not is_suspended
         ),
         "reject_form": RejectForm(),
         "active_claim": (
@@ -135,10 +140,12 @@ def item_detail(request, pk):
             user.is_authenticated
             and not is_owner
             and item.status == Item.Status.OPEN
+            and not is_suspended
             and not (my_claim and my_claim.status == Claim.Status.REJECTED)
         ),
         "claim_form": ClaimForm(),
-        "can_edit": is_owner and item.can_be_edited,
+        "can_edit": is_owner and item.can_be_edited and not is_suspended,
+        "can_report": not is_owner and not is_suspended,
         "can_delete": user.is_authenticated and _allowed(item.check_can_delete, user),
     }
     return render(request, "items/item_detail.html", context)
@@ -171,6 +178,7 @@ def review_queue(request):
 
 @require_POST
 @role_required(*MODERATORS)
+@not_suspended
 def item_approve(request, pk):
     item = get_object_or_404(Item, pk=pk)
     try:
@@ -189,6 +197,7 @@ def item_approve(request, pk):
 
 @require_POST
 @role_required(*MODERATORS)
+@not_suspended
 def item_reject(request, pk):
     item = get_object_or_404(Item, pk=pk)
     title = item.title
@@ -247,7 +256,7 @@ def _run_item_action(request, item, action, success_message):
 
 
 @require_POST
-@login_required
+@not_suspended
 def item_claim(request, pk):
     item = get_object_or_404(Item, pk=pk)
     if not item.is_visible_to(request.user):

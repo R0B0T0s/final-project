@@ -13,6 +13,8 @@
   {% if is_owner %}
     {% if item.status == "CLAIMED" %}
       <span class="small text-body-secondary"><i class="bi bi-lock me-1"></i> Editing and deleting are locked while claimed. Mark it returned or reject the claim first.</span>
+    {% elif user.is_suspended %}
+      <span class="small text-body-secondary"><i class="bi bi-slash-circle me-1"></i> Your account is suspended, so you can't edit this post.</span>
     {% elif item.status == "RETURNED" %}
       <span class="small text-body-secondary"><i class="bi bi-lock me-1"></i> Returned posts can't be edited.</span>
     {% endif %}

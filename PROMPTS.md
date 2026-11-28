@@ -263,3 +263,49 @@ Verified in the browser: editing pending and open posts (the open one returned t
 review queue and left Browse), Edit/Delete hidden while claimed, the edit URL refusing
 claimed posts and non-owners, deleting after rejecting a claim, Delete without Edit on
 returned posts, Admin delete of a claimed post, and the login redirect.
+
+## 9. Phase 9: Reports, suspension and enforcement (2026-11-28)
+
+**Prompt:**
+> /implement @prd/lost-and-found.md @plans/lost-and-found.md Implement phase 9
+
+**Result:** A new `AccountReport` model (reporter, reported, reason, status
+Pending/Dismissed/Suspended, duration, reviewed_by, reviewed_at). `AccountReport.file`
+requires a reason and refuses self-reports; duplicate reports are kept as separate
+records. The Admin reviews each report on its own:
+- `dismiss` records the outcome and leaves the user alone.
+- `suspend` takes a fixed duration (1 day, 7 days, 30 days, or permanent, stored about
+  100 years ahead) and only replaces `suspended_until` when the new end time is later,
+  so a second report can never shorten a ban.
+Both refuse non-Admins and reports that were already reviewed, and the Admin can't
+suspend themselves. Suspensions lapse by time comparison, with no background job. A new
+`not_suspended` decorator (which includes login-required) blocks create, edit, claim,
+report, approve and reject. It flashes "Your account is suspended until …" (or
+"permanently") and redirects to Browse. Delete, Mark returned and Reject claim stay
+open to suspended users. The detail page gained a "Report this poster" link
+(`/accounts/<pk>/report/`, a form with a required reason), and hides the claim form,
+Edit, Report and moderation controls from suspended users. A banner on every page tells
+a suspended user what they can and can't do. The Admin-only `/accounts/reports/` page is
+styled like the review queue, with Dismiss and a Suspend duration dropdown per report
+plus a "Recently reviewed" table, and the side menu's Reports link now points there.
+Three behaviors were built test-first:
+- the required test: a suspended user submitting the real create form is refused and no
+  item is created
+- suspending from a report sets the outcome and the right end time
+- a shorter new suspension never shortens an existing one
+Normal tests cover filing rules, duplicates, dismiss, every duration, longer
+suspensions extending, Admin self-suspend, Admin-only and pending-only review, unknown
+durations, expired suspensions, the report and review views (including access and
+login redirects), the Reports menu link, each blocked action, and the actions suspended
+users can still take.
+
+**My review:** Approved the three TDD behaviors and each test before implementation. In
+each cycle the AI first added the scaffolding (a fixture, then the model with an empty
+`suspend` method) so the test failed on an assertion, then wrote only enough code to
+pass. I agreed to the AI's suggestion that a suspended user is redirected to Browse with
+a message rather than shown a 403 page. Verified in the browser: reporting (blank reason
+refused, no link on my own post), Admin-only Reports page and link, suspending for 30
+days and then 1 day without shortening the ban, the suspension banner, blocked
+post/edit/claim/report, delete, mark returned and reject claim still working, a
+suspended Faculty member unable to moderate, Dismiss-only for reports about the Admin,
+the permanent wording, and an expired suspension no longer blocking.

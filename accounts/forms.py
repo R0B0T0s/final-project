@@ -3,7 +3,7 @@ from django.contrib.auth.forms import UserCreationForm
 from django.db import transaction
 from django.utils import timezone
 
-from .models import InviteCode, User
+from .models import AccountReport, InviteCode, User
 
 
 class SignupForm(UserCreationForm):
@@ -51,3 +51,24 @@ class SignupForm(UserCreationForm):
                 invite.used_at = timezone.now()
                 invite.save(update_fields=["used_by", "used_at"])
         return user
+
+
+class ReportForm(forms.Form):
+    """Why a user is reporting another account (seen only by the Admin)."""
+
+    reason = forms.CharField(
+        label="Why are you reporting this account?",
+        help_text="Only the Admin sees this. Describe what happened.",
+        widget=forms.Textarea(attrs={"class": "form-control", "rows": 4}),
+    )
+
+
+class SuspendForm(forms.Form):
+    """The Admin's fixed choice of suspension length."""
+
+    duration = forms.ChoiceField(
+        choices=AccountReport.Duration.choices,
+        widget=forms.Select(
+            attrs={"class": "form-select form-select-sm", "aria-label": "Duration"}
+        ),
+    )
