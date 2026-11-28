@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE · Lost &amp; Found listing: 3 layout directions</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<style>
+  /* ---- shared bits ---- */
+  .thumb { display: flex; align-items: center; justify-content: center; color: #fff; }
+  .thumb.none { background: #e9ecef !important; color: #adb5bd; }
+  .t-Electronics { background: #6f42c1; } .t-Bags { background: #fd7e14; } .t-Keys { background: #198754; }
+  .t-Clothing { background: #0dcaf0; } .t-Wallet { background: #795548; } .t-Other { background: #6c757d; }
+  #toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 3000; display: none; }
+
+  /* ---- variant A ---- */
+  .va-card .thumb { height: 150px; font-size: 48px; }
+  .va-side { position: sticky; top: 16px; }
+
+  /* ---- variant B ---- */
+  .vb-rail { width: 220px; min-height: 100vh; }
+  .vb-rail .nav-link { color: #adb5bd; border-radius: 6px; }
+  .vb-rail .nav-link.active, .vb-rail .nav-link:hover { color: #fff; background: rgba(255,255,255,.08); }
+  .vb-table .thumb { width: 40px; height: 40px; border-radius: 6px; font-size: 18px; }
+  .vb-table td { vertical-align: middle; }
+
+  /* ---- variant C ---- */
+  .vc-hero { background: linear-gradient(180deg, #f8f9fa, #fff); }
+  .vc-search { max-width: 680px; }
+  .vc-row { cursor: pointer; }
+  .vc-row.active { background: #e7f1ff; border-left: 3px solid #0d6efd !important; }
+  .vc-row .thumb { width: 56px; height: 56px; border-radius: 8px; font-size: 24px; flex: none; }
+  .vc-detail { position: sticky; top: 16px; }
+  .vc-detail .thumb { height: 220px; border-radius: 8px; font-size: 72px; }
+  .chip { border-radius: 99px !important; }
+
+  /* ---- switcher (deliberately NOT Bootstrap-styled) ---- */
+  #switcher { position: fixed; bottom: 18px; right: 18px; z-index: 4000; display: flex; align-items: center; gap: 6px;
+    background: #111; color: #fff; font: 13px/1 ui-monospace, Menlo, Consolas, monospace; padding: 8px 10px; border-radius: 99px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  #switcher button { background: #333; color: #fff; border: 0; border-radius: 99px; width: 28px; height: 28px; cursor: pointer; font: inherit; }
+  #switcher button:hover { background: #555; }
+  #switcher .lbl { padding: 0 8px; white-space: nowrap; }
+  #switcher .proto { color: #fbbf24; font-weight: 700; margin-right: 4px; }
+</style>
+</head>
+<body>
+
+<div id="app"></div>
+<div id="toast" class="alert alert-dark shadow py-2 px-3 mb-0"></div>
+
+<div id="switcher" aria-label="Prototype variant switcher">
+  <span class="proto">PROTOTYPE</span>
+  <button id="prev" title="Previous variant (←)">‹</button>
+  <span class="lbl" id="swlabel"></span>
+  <button id="next" title="Next variant (→)">›</button>
+</div>
+
+<script>
+// ===================== shared data & filtering (constant across variants) =====================
+const TAGS = ['Electronics', 'Bags', 'Keys', 'Clothing', 'Wallet', 'Other'];
+const LOCS = ['Library', 'Cafeteria', 'Student Center', 'Dorms', 'Gym', 'Classroom Building', 'Parking', 'Other'];
+const ICON = { Electronics: 'bi-laptop', Bags: 'bi-backpack', Keys: 'bi-key', Clothing: 'bi-tag', Wallet: 'bi-wallet2', Other: 'bi-box' };
+const STATUS_LABEL = { OPEN: 'Open', CLAIMED: 'Claimed', RETURNED: 'Returned' };
+const STATUS_CLASS = { OPEN: 'text-bg-success', CLAIMED: 'text-bg-primary', RETURNED: 'text-bg-secondary' };
+
+const I = (id, type, title, location, date, postedMin, tags, status, photo, desc) => ({ id, type, title, location, date, postedMin, tags, status, photo, desc });
+const ITEMS = [
+  I(1, 'FOUND', 'Black leather wallet', 'Library', '2026-11-27', 35, ['Wallet'], 'OPEN', true, 'Found on a 2nd-floor study table near the printers. Turned in to the front desk.'),
+  I(2, 'LOST', 'MacBook charger (USB-C)', 'Classroom Building', '2026-11-26', 120, ['Electronics'], 'OPEN', false, 'White 67W Apple charger, left plugged in at the back of room 210.'),
+  I(3, 'FOUND', 'Car keys with red lanyard', 'Parking', '2026-11-27', 180, ['Keys'], 'CLAIMED', true, 'Toyota key and two house keys on a red lanyard, found in Lot C.'),
+  I(4, 'LOST', 'Navy North Face backpack', 'Cafeteria', '2026-11-25', 300, ['Bags'], 'OPEN', true, 'Has a laptop and a blue notebook inside. Probably left under a table at lunch.'),
+  I(5, 'FOUND', 'AirPods Pro case', 'Gym', '2026-11-26', 480, ['Electronics'], 'OPEN', true, 'Case only, no earbuds. Found on the bench by the squat racks.'),
+  I(6, 'FOUND', 'Gray campus hoodie (size M)', 'Student Center', '2026-11-24', 1440, ['Clothing'], 'OPEN', true, 'Paint stain on the left sleeve. Left on a couch by the fireplace.'),
+  I(7, 'LOST', 'Student ID + dorm key card', 'Dorms', '2026-11-26', 1500, ['Keys', 'Wallet'], 'OPEN', false, 'In a clear plastic sleeve. Lost somewhere between the dorm and the bus stop.'),
+  I(8, 'FOUND', 'Black umbrella, wooden handle', 'Classroom Building', '2026-11-23', 2880, ['Other'], 'RETURNED', true, 'Left in the stairwell umbrella stand.'),
+  I(9, 'LOST', 'TI-84 Plus calculator', 'Library', '2026-11-22', 3000, ['Electronics'], 'OPEN', false, 'Initials "JM" scratched on the back. Needed for finals!'),
+  I(10, 'FOUND', 'Blue Hydro Flask with cat sticker', 'Gym', '2026-11-24', 3100, ['Other'], 'CLAIMED', true, 'Found by the water fountain.'),
+  I(11, 'LOST', 'Reading glasses in brown case', 'Library', '2026-11-21', 4320, ['Other'], 'OPEN', false, 'Tortoiseshell frames, brown leather case.'),
+  I(12, 'FOUND', 'Single silver house key', 'Cafeteria', '2026-11-23', 4400, ['Keys'], 'OPEN', true, 'No keychain. Found near the drink station.'),
+  I(13, 'LOST', 'Red Jansport backpack', 'Classroom Building', '2026-11-20', 5760, ['Bags', 'Other'], 'OPEN', true, 'Chemistry textbook and a graphing notebook inside.'),
+  I(14, 'FOUND', 'Samsung phone, cracked screen', 'Student Center', '2026-11-22', 5800, ['Electronics'], 'OPEN', true, 'Black case. Locked, so we couldn\'t identify the owner.'),
+  I(15, 'LOST', 'Green rain jacket', 'Parking', '2026-11-19', 7200, ['Clothing'], 'OPEN', false, 'Columbia, size L. Might have fallen out of my car.'),
+  I(16, 'FOUND', 'Brown wallet, no ID inside', 'Dorms', '2026-11-20', 8640, ['Wallet'], 'RETURNED', true, 'Found in the laundry room.'),
+  I(17, 'LOST', 'Gym bag with sneakers', 'Gym', '2026-11-18', 10080, ['Bags', 'Clothing'], 'OPEN', true, 'Black Nike duffel with white running shoes inside.'),
+  I(18, 'FOUND', 'Gray laptop sleeve', 'Library', '2026-11-19', 10100, ['Bags', 'Electronics'], 'OPEN', true, '13-inch sleeve, empty. Left at a group study room.'),
+  I(19, 'LOST', 'Toyota key fob', 'Parking', '2026-11-17', 11520, ['Keys'], 'OPEN', false, 'Single fob, no other keys attached.'),
+  I(20, 'FOUND', 'Black knit beanie', 'Cafeteria', '2026-11-18', 12960, ['Clothing'], 'OPEN', false, 'Left on a chair near the entrance.'),
+  I(21, 'FOUND', 'Wired earbuds (white)', 'Classroom Building', '2026-11-16', 14400, ['Electronics'], 'OPEN', true, 'Found in lecture hall 101, row 3.'),
+  I(22, 'LOST', 'Purple planner / notebook', 'Student Center', '2026-11-15', 17280, ['Other'], 'OPEN', false, 'Has my whole semester schedule in it. Name inside the cover.'),
+];
+const SORTS = { newest: 'Recently posted', oldest: 'Oldest posted', date_desc: 'Date lost / found', title: 'Title A–Z' };
+const PER_PAGE = 12;
+
+let F = { q: '', type: '', tags: [], location: '', status: 'OPEN', sort: 'newest', page: 1 };
+let selectedId = null; // variant C detail panel
+
+function query(f) {
+  const q = f.q.trim().toLowerCase();
+  let list = ITEMS.filter(it =>
+    (!q || it.title.toLowerCase().includes(q) || it.desc.toLowerCase().includes(q) || it.location.toLowerCase().includes(q)) &&
+    (!f.type || it.type === f.type) &&
+    (!f.tags.length || it.tags.some(t => f.tags.includes(t))) &&
+    (!f.location || it.location === f.location) &&
+    (f.status === 'ALL' || it.status === f.status));
+  const by = {
+    newest: (a, b) => a.postedMin - b.postedMin,
+    oldest: (a, b) => b.postedMin - a.postedMin,
+    date_desc: (a, b) => b.date.localeCompare(a.date) || a.postedMin - b.postedMin,
+    title: (a, b) => a.title.localeCompare(b.title),
+  }[f.sort];
+  list.sort(by);
+  const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
+  const page = Math.min(f.page, pages);
+  return { total: list.length, pages, page, items: list.slice((page - 1) * PER_PAGE, page * PER_PAGE) };
+}
+
+// ---- tiny shared helpers ----
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmtDate = d => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+const ago = m => m < 60 ? `${m}m ago` : m < 1440 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`;
+const thumb = (it, extra = '') => it.photo
+  ? `<div class="thumb t-${it.tags[0]} ${extra}"><i class="bi ${ICON[it.tags[0]]}"></i></div>`
+  : `<div class="thumb none ${extra}"><i class="bi bi-image"></i></div>`;
+const typeBadge = it => it.type === 'LOST'
+  ? '<span class="badge text-bg-danger-subtle border border-danger-subtle text-danger-emphasis">Lost</span>'
+  : '<span class="badge text-bg-success-subtle border border-success-subtle text-success-emphasis">Found</span>';
+const statusBadge = (it, always = false) => (always || it.status !== 'OPEN') ? `<span class="badge ${STATUS_CLASS[it.status]}">${STATUS_LABEL[it.status]}</span>` : '';
+const tagPills = it => it.tags.map(t => `<span class="badge rounded-pill text-bg-light border fw-normal">${t}</span>`).join(' ');
+const claimLabel = it => it.type === 'FOUND' ? 'This is mine' : 'I found this';
+const opt = (v, t, cur) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(t)}</option>`;
+const sortSelect = (cls = 'form-select') => `<select class="${cls}" data-filter="sort">${Object.entries(SORTS).map(([v, t]) => opt(v, t, F.sort)).join('')}</select>`;
+const statusSelect = (cls = 'form-select') => `<select class="${cls}" data-filter="status">${opt('OPEN', 'Open', F.status)}${opt('CLAIMED', 'Claimed', F.status)}${opt('RETURNED', 'Returned', F.status)}${opt('ALL', 'All statuses', F.status)}</select>`;
+const locSelect = (cls = 'form-select') => `<select class="${cls}" data-filter="location">${opt('', 'Any location', F.location)}${LOCS.map(l => opt(l, l, F.location)).join('')}</select>`;
+const typeSelect = (cls = 'form-select') => `<select class="${cls}" data-filter="type">${opt('', 'Lost & Found', F.type)}${opt('LOST', 'Lost only', F.type)}${opt('FOUND', 'Found only', F.type)}</select>`;
+function pager(r, size = '') {
+  if (r.pages < 2) return '';
+  let h = `<nav><ul class="pagination ${size} mb-0">`;
+  h += `<li class="page-item ${r.page === 1 ? 'disabled' : ''}"><a class="page-link" href="#" data-page="${r.page - 1}">Previous</a></li>`;
+  for (let p = 1; p <= r.pages; p++) h += `<li class="page-item ${p === r.page ? 'active' : ''}"><a class="page-link" href="#" data-page="${p}">${p}</a></li>`;
+  h += `<li class="page-item ${r.page === r.pages ? 'disabled' : ''}"><a class="page-link" href="#" data-page="${r.page + 1}">Next</a></li></ul></nav>`;
+  return h;
+}
+const empty = '<div class="text-center text-body-secondary py-5"><i class="bi bi-search fs-1 d-block mb-2"></i>No items match these filters.</div>';
+const countLine = r => `${r.total} item${r.total === 1 ? '' : 's'}${r.pages > 1 ? ` · page ${r.page} of ${r.pages}` : ''}`;
+
+// ===================== VARIANT A: card grid + filter sidebar =====================
+const VA = {
+  key: 'A', name: 'Campus board: card grid + filter sidebar',
+  shell() {
+    return `
+    <nav class="navbar navbar-expand navbar-dark bg-primary">
+      <div class="container-xl">
+        <a class="navbar-brand fw-semibold" href="#"><i class="bi bi-search-heart me-1"></i> Campus Lost &amp; Found</a>
+        <ul class="navbar-nav ms-auto align-items-center gap-1">
+          <li class="nav-item"><a class="nav-link active" href="#">Browse</a></li>
+          <li class="nav-item"><a class="nav-link" href="#" data-stub="My posts page">My posts <span class="badge text-bg-warning">2</span></a></li>
+          <li class="nav-item"><a class="btn btn-light btn-sm ms-2" href="#" data-stub="Create post form"><i class="bi bi-plus-lg"></i> Post an item</a></li>
+          <li class="nav-item"><span class="nav-link">Alice</span></li>
+        </ul>
+      </div>
+    </nav>
+    <div class="container-xl py-4">
+      <div class="row g-4">
+        <aside class="col-lg-3">
+          <div class="card va-side shadow-sm"><div class="card-body">
+            <h2 class="h6 text-uppercase text-body-secondary mb-3">Filter</h2>
+            <div class="mb-3"><input class="form-control" placeholder="Search title, description, place…" data-filter="q" value="${esc(F.q)}"></div>
+            <div class="mb-3"><label class="form-label small fw-semibold">Type</label>${typeSelect()}</div>
+            <div class="mb-3"><label class="form-label small fw-semibold">Category</label>
+              ${TAGS.map(t => `<div class="form-check"><input class="form-check-input" type="checkbox" id="a-${t}" value="${t}" data-filter="tags" ${F.tags.includes(t) ? 'checked' : ''}><label class="form-check-label" for="a-${t}">${t}</label></div>`).join('')}
+              <div class="form-text">Shows items with <i>any</i> checked category.</div></div>
+            <div class="mb-3"><label class="form-label small fw-semibold">Location</label>${locSelect()}</div>
+            <div class="mb-3"><label class="form-label small fw-semibold">Status</label>${statusSelect()}</div>
+            <button class="btn btn-outline-secondary btn-sm w-100" data-clear="1">Clear filters</button>
+          </div></div>
+        </aside>
+        <main class="col-lg-9">
+          <div class="d-flex align-items-center mb-3 gap-2">
+            <h1 class="h4 mb-0 me-auto">Lost &amp; found items</h1>
+            <span class="text-body-secondary small" id="count"></span>
+            <div style="width:190px">${sortSelect('form-select form-select-sm')}</div>
+          </div>
+          <div id="results"></div>
+        </main>
+      </div>
+    </div>`;
+  },
+  results(r) {
+    if (!r.total) return empty;
+    return `<div class="row row-cols-1 row-cols-sm-2 row-cols-xl-3 g-3">${r.items.map(it => `
+      <div class="col"><div class="card h-100 va-card shadow-sm">
+        ${thumb(it, 'card-img-top')}
+        <div class="card-body d-flex flex-column">
+          <div class="d-flex gap-1 mb-2">${typeBadge(it)} ${statusBadge(it)}</div>
+          <h3 class="h6 card-title mb-1">${esc(it.title)}</h3>
+          <p class="small text-body-secondary mb-2"><i class="bi bi-geo-alt"></i> ${it.location} · <i class="bi bi-calendar3"></i> ${fmtDate(it.date)}</p>
+          <div class="mb-3">${tagPills(it)}</div>
+          <div class="mt-auto d-flex justify-content-between align-items-center">
+            <span class="small text-body-tertiary">Posted ${ago(it.postedMin)}</span>
+            <a href="#" class="btn btn-sm btn-outline-primary" data-stub="Item detail page for &quot;${esc(it.title)}&quot;">View</a>
+          </div>
+        </div>
+      </div></div>`).join('')}</div>
+      <div class="d-flex justify-content-center mt-4">${pager(r)}</div>`;
+  },
+};
+
+// ===================== VARIANT B: app shell + dense table =====================
+const VB = {
+  key: 'B', name: 'Ledger: side rail + toolbar + dense table',
+  shell() {
+    return `
+    <div class="d-flex">
+      <nav class="vb-rail bg-dark text-white p-3 d-none d-md-flex flex-column flex-shrink-0">
+        <div class="fw-semibold mb-4"><i class="bi bi-search-heart"></i> Campus Lost &amp; Found</div>
+        <ul class="nav nav-pills flex-column gap-1 mb-auto">
+          <li><a class="nav-link active" href="#"><i class="bi bi-grid me-2"></i>Browse</a></li>
+          <li><a class="nav-link" href="#" data-stub="Create post form"><i class="bi bi-plus-circle me-2"></i>Post an item</a></li>
+          <li><a class="nav-link d-flex align-items-center" href="#" data-stub="My posts page"><i class="bi bi-person me-2"></i>My posts <span class="badge text-bg-warning ms-auto">2</span></a></li>
+          <li class="mt-3 small text-uppercase text-secondary px-2">Faculty</li>
+          <li><a class="nav-link d-flex align-items-center" href="#" data-stub="Review queue (shown to Faculty/Admin only)"><i class="bi bi-check2-square me-2"></i>Review queue <span class="badge text-bg-secondary ms-auto">5</span></a></li>
+        </ul>
+        <div class="small text-secondary border-top border-secondary pt-3">Signed in as <span class="text-white">Alice</span><br><a href="#" class="link-secondary" data-stub="Log out">Log out</a></div>
+      </nav>
+      <div class="flex-grow-1 bg-body-tertiary min-vh-100">
+        <div class="bg-white border-bottom px-4 py-3">
+          <div class="d-flex align-items-center mb-3">
+            <h1 class="h5 mb-0 me-auto">Browse items</h1>
+            <span class="text-body-secondary small" id="count"></span>
+          </div>
+          <div class="row g-2 align-items-center">
+            <div class="col-12 col-lg-4"><div class="input-group input-group-sm"><span class="input-group-text"><i class="bi bi-search"></i></span><input class="form-control" placeholder="Search…" data-filter="q" value="${esc(F.q)}"></div></div>
+            <div class="col-6 col-lg-2">${typeSelect('form-select form-select-sm')}</div>
+            <div class="col-6 col-lg-2">${locSelect('form-select form-select-sm')}</div>
+            <div class="col-6 col-lg-2">${statusSelect('form-select form-select-sm')}</div>
+            <div class="col-6 col-lg-2">${sortSelect('form-select form-select-sm')}</div>
+            <div class="col-12 d-flex flex-wrap gap-1 align-items-center">
+              <span class="small text-body-secondary me-1">Categories:</span>
+              ${TAGS.map(t => `<input type="checkbox" class="btn-check" id="b-${t}" value="${t}" data-filter="tags" ${F.tags.includes(t) ? 'checked' : ''}><label class="btn btn-outline-secondary btn-sm py-0" for="b-${t}">${t}</label>`).join('')}
+              <button class="btn btn-link btn-sm ms-auto" data-clear="1">Clear</button>
+            </div>
+          </div>
+        </div>
+        <div class="p-4" id="results"></div>
+      </div>
+    </div>`;
+  },
+  results(r) {
+    if (!r.total) return `<div class="bg-white border rounded">${empty}</div>`;
+    return `<div class="bg-white border rounded overflow-hidden">
+      <table class="table table-hover vb-table mb-0">
+        <thead class="table-light small"><tr><th style="width:56px"></th><th>Item</th><th>Type</th><th>Location</th><th>Date</th><th>Categories</th><th>Status</th><th class="text-end">Posted</th></tr></thead>
+        <tbody>${r.items.map(it => `
+          <tr style="cursor:pointer" data-stub="Item detail page for &quot;${esc(it.title)}&quot;">
+            <td>${thumb(it)}</td>
+            <td class="fw-medium">${esc(it.title)}</td>
+            <td>${typeBadge(it)}</td>
+            <td class="small">${it.location}</td>
+            <td class="small text-nowrap">${fmtDate(it.date)}</td>
+            <td>${tagPills(it)}</td>
+            <td>${statusBadge(it, true)}</td>
+            <td class="small text-body-secondary text-end text-nowrap">${ago(it.postedMin)}</td>
+          </tr>`).join('')}</tbody>
+      </table>
+    </div>
+    <div class="d-flex justify-content-end mt-3">${pager(r, 'pagination-sm')}</div>`;
+  },
+};
+
+// ===================== VARIANT C: search-first + list / detail =====================
+const VC = {
+  key: 'C', name: 'Search-first: big search + list/detail split',
+  shell() {
+    const seg = (v, t) => `<input type="radio" class="btn-check" name="c-type" id="c-type-${v || 'all'}" value="${v}" data-filter="type" ${F.type === v ? 'checked' : ''}><label class="btn btn-outline-primary" for="c-type-${v || 'all'}">${t}</label>`;
+    return `
+    <header class="border-bottom bg-white">
+      <div class="container-lg d-flex align-items-center py-2">
+        <a class="fw-bold text-decoration-none me-auto" href="#"><i class="bi bi-search-heart text-primary"></i> Lost &amp; Found</a>
+        <a href="#" class="btn btn-sm btn-link text-body" data-stub="My posts page">My posts <span class="badge rounded-pill text-bg-danger">2</span></a>
+        <a href="#" class="btn btn-sm btn-primary ms-2" data-stub="Create post form">Report an item</a>
+      </div>
+    </header>
+    <section class="vc-hero py-4 border-bottom">
+      <div class="container-lg text-center">
+        <h1 class="h3 fw-semibold mb-3">What did you lose, or find?</h1>
+        <div class="vc-search mx-auto mb-3">
+          <div class="input-group input-group-lg shadow-sm"><span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+          <input class="form-control border-start-0" placeholder="Try “wallet”, “keys”, “library”…" data-filter="q" value="${esc(F.q)}"></div>
+        </div>
+        <div class="btn-group mb-3" role="group">${seg('', 'Everything')}${seg('LOST', 'Lost')}${seg('FOUND', 'Found')}</div>
+        <div class="d-flex flex-wrap justify-content-center gap-2">
+          ${TAGS.map(t => `<input type="checkbox" class="btn-check" id="c-${t}" value="${t}" data-filter="tags" ${F.tags.includes(t) ? 'checked' : ''}><label class="btn btn-sm btn-outline-secondary chip" for="c-${t}"><i class="bi ${ICON[t]} me-1"></i>${t}</label>`).join('')}
+        </div>
+      </div>
+    </section>
+    <div class="container-lg py-3">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+        <span class="text-body-secondary small me-auto" id="count"></span>
+        <div>${locSelect('form-select form-select-sm')}</div>
+        <div>${statusSelect('form-select form-select-sm')}</div>
+        <div>${sortSelect('form-select form-select-sm')}</div>
+      </div>
+      <div id="results"></div>
+    </div>`;
+  },
+  results(r) {
+    if (!r.total) return empty;
+    if (!r.items.some(i => i.id === selectedId)) selectedId = r.items[0].id;
+    const sel = ITEMS.find(i => i.id === selectedId);
+    return `<div class="row g-4">
+      <div class="col-md-6 col-lg-5">
+        <div class="list-group">${r.items.map(it => `
+          <div class="list-group-item vc-row d-flex gap-3 align-items-center ${it.id === selectedId ? 'active-row vc-row active' : ''}" data-select="${it.id}">
+            ${thumb(it)}
+            <div class="min-w-0 flex-grow-1">
+              <div class="d-flex gap-1 mb-1">${typeBadge(it)} ${statusBadge(it)}</div>
+              <div class="fw-medium text-truncate">${esc(it.title)}</div>
+              <div class="small text-body-secondary">${it.location} · ${fmtDate(it.date)}</div>
+            </div>
+          </div>`).join('')}</div>
+        <div class="d-flex justify-content-center mt-3">${pager(r, 'pagination-sm')}</div>
+      </div>
+      <div class="col-md-6 col-lg-7">
+        <div class="card vc-detail shadow-sm"><div class="card-body">
+          ${thumb(sel, 'mb-3')}
+          <div class="d-flex gap-1 mb-2">${typeBadge(sel)} ${statusBadge(sel, true)} ${tagPills(sel)}</div>
+          <h2 class="h4">${esc(sel.title)}</h2>
+          <dl class="row small mb-3">
+            <dt class="col-4 text-body-secondary fw-normal">Where</dt><dd class="col-8">${sel.location}</dd>
+            <dt class="col-4 text-body-secondary fw-normal">${sel.type === 'LOST' ? 'Date lost' : 'Date found'}</dt><dd class="col-8">${fmtDate(sel.date)}</dd>
+            <dt class="col-4 text-body-secondary fw-normal">Posted</dt><dd class="col-8">${ago(sel.postedMin)}</dd>
+          </dl>
+          <p>${esc(sel.desc)}</p>
+          ${sel.status === 'OPEN'
+            ? `<button class="btn btn-primary" data-stub="Claim form (required note: describe it / how to reach you)"><i class="bi bi-hand-index-thumb me-1"></i>${claimLabel(sel)}</button>`
+            : `<div class="alert alert-secondary small mb-0">${sel.status === 'CLAIMED' ? 'Someone has claimed this item. The poster is reviewing the claim.' : 'This item has been returned to its owner.'}</div>`}
+          <a href="#" class="btn btn-link btn-sm text-body-secondary float-end" data-stub="Report account form">Report this poster</a>
+        </div></div>
+      </div>
+    </div>`;
+  },
+};
+
+// ===================== VARIANT D: B's side rail + A's filter panel & card grid =====================
+const VD = {
+  key: 'D', name: 'Combo: B\'s side rail + A\'s filters & cards',
+  shell() {
+    return `
+    <!-- small screens: the rail collapses into A's top navbar -->
+    <nav class="navbar navbar-dark bg-dark d-md-none px-3">
+      <span class="navbar-brand fw-semibold"><i class="bi bi-search-heart me-1"></i> Campus Lost &amp; Found</span>
+      <a href="#" class="btn btn-sm btn-outline-light" data-stub="My posts page">My posts <span class="badge text-bg-warning">2</span></a>
+    </nav>
+    <div class="d-flex">
+      <nav class="vb-rail bg-dark text-white p-3 d-none d-md-flex flex-column flex-shrink-0">
+        <div class="fw-semibold mb-4"><i class="bi bi-search-heart"></i> Campus Lost &amp; Found</div>
+        <a class="btn btn-primary btn-sm mb-3" href="#" data-stub="Create post form"><i class="bi bi-plus-lg"></i> Post an item</a>
+        <ul class="nav nav-pills flex-column gap-1 mb-auto">
+          <li><a class="nav-link active" href="#"><i class="bi bi-grid me-2"></i>Browse</a></li>
+          <li><a class="nav-link d-flex align-items-center" href="#" data-stub="My posts page"><i class="bi bi-person me-2"></i>My posts <span class="badge text-bg-warning ms-auto">2</span></a></li>
+          <li class="mt-3 small text-uppercase text-secondary px-2">Faculty</li>
+          <li><a class="nav-link d-flex align-items-center" href="#" data-stub="Review queue (shown to Faculty/Admin only)"><i class="bi bi-check2-square me-2"></i>Review queue <span class="badge text-bg-secondary ms-auto">5</span></a></li>
+          <li class="mt-3 small text-uppercase text-secondary px-2">Admin</li>
+          <li><a class="nav-link d-flex align-items-center" href="#" data-stub="Reported accounts (Admin only)"><i class="bi bi-flag me-2"></i>Reports <span class="badge text-bg-secondary ms-auto">1</span></a></li>
+          <li><a class="nav-link" href="#" data-stub="Invite codes (Admin only)"><i class="bi bi-ticket-perforated me-2"></i>Invite codes</a></li>
+        </ul>
+        <div class="small text-secondary border-top border-secondary pt-3">Signed in as <span class="text-white">Alice</span><br><a href="#" class="link-secondary" data-stub="Log out">Log out</a></div>
+      </nav>
+      <div class="flex-grow-1 bg-body-tertiary min-vh-100">
+        <div class="container-fluid px-4 py-4">
+          <div class="row g-4">
+            <aside class="col-lg-4 col-xl-3">
+              <div class="card va-side shadow-sm"><div class="card-body">
+                <h2 class="h6 text-uppercase text-body-secondary mb-3">Filter</h2>
+                <div class="mb-3"><input class="form-control" placeholder="Search title, description, place…" data-filter="q" value="${esc(F.q)}"></div>
+                <div class="mb-3"><label class="form-label small fw-semibold">Type</label>${typeSelect()}</div>
+                <div class="mb-3"><label class="form-label small fw-semibold">Category</label>
+                  ${TAGS.map(t => `<div class="form-check"><input class="form-check-input" type="checkbox" id="d-${t}" value="${t}" data-filter="tags" ${F.tags.includes(t) ? 'checked' : ''}><label class="form-check-label" for="d-${t}">${t}</label></div>`).join('')}
+                  <div class="form-text">Shows items with <i>any</i> checked category.</div></div>
+                <div class="mb-3"><label class="form-label small fw-semibold">Location</label>${locSelect()}</div>
+                <div class="mb-3"><label class="form-label small fw-semibold">Status</label>${statusSelect()}</div>
+                <button class="btn btn-outline-secondary btn-sm w-100" data-clear="1">Clear filters</button>
+              </div></div>
+            </aside>
+            <main class="col-lg-8 col-xl-9">
+              <div class="d-flex align-items-center mb-3 gap-2">
+                <h1 class="h4 mb-0 me-auto">Lost &amp; found items</h1>
+                <span class="text-body-secondary small" id="count"></span>
+                <div style="width:190px">${sortSelect('form-select form-select-sm')}</div>
+              </div>
+              <div id="results"></div>
+            </main>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  },
+  results: r => VA.results(r), // same card grid as A
+};
+
+// ===================== switcher & wiring =====================
+const VARIANTS = [VA, VB, VC, VD];
+const saved = VARIANTS.findIndex(v => v.key === localStorage.getItem('lf-ui-variant-v2'));
+let vi = saved >= 0 ? saved : 3; // open on the new combo (D) by default
+
+function renderResults() {
+  const r = query(F);
+  F.page = r.page;
+  const v = VARIANTS[vi];
+  document.getElementById('results').innerHTML = v.results(r);
+  document.getElementById('count').textContent = countLine(r);
+}
+function renderAll() {
+  const v = VARIANTS[vi];
+  document.getElementById('app').innerHTML = v.shell();
+  document.getElementById('swlabel').textContent = `${v.key} · ${v.name}  (${vi + 1}/${VARIANTS.length})`;
+  localStorage.setItem('lf-ui-variant-v2', v.key);
+  renderResults();
+}
+function go(d) { vi = (vi + d + VARIANTS.length) % VARIANTS.length; renderAll(); }
+
+function readFilter(el) {
+  const k = el.dataset.filter;
+  if (k === 'tags') F.tags = [...document.querySelectorAll('#app [data-filter="tags"]:checked')].map(x => x.value);
+  else F[k] = el.value;
+  F.page = 1;
+  renderResults(); // stands in for an HTMX swap of #results
+}
+document.addEventListener('input', e => { if (e.target.dataset.filter === 'q') readFilter(e.target); });
+document.addEventListener('change', e => { if (e.target.dataset.filter && e.target.dataset.filter !== 'q') readFilter(e.target); });
+
+let toastTimer;
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.innerHTML = `<i class="bi bi-info-circle me-1"></i> Prototype only: this would open the <b>${msg}</b>.`;
+  t.style.display = 'block';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.display = 'none', 2200);
+}
+document.addEventListener('click', e => {
+  const pg = e.target.closest('[data-page]');
+  if (pg) { e.preventDefault(); if (!pg.parentElement.classList.contains('disabled')) { F.page = Number(pg.dataset.page); renderResults(); } return; }
+  const sel = e.target.closest('[data-select]');
+  if (sel) { selectedId = Number(sel.dataset.select); renderResults(); return; }
+  if (e.target.closest('[data-clear]')) { F = { q: '', type: '', tags: [], location: '', status: 'OPEN', sort: F.sort, page: 1 }; renderAll(); return; }
+  const st = e.target.closest('[data-stub]');
+  if (st) { e.preventDefault(); toast(st.dataset.stub); }
+});
+document.getElementById('prev').onclick = () => go(-1);
+document.getElementById('next').onclick = () => go(1);
+document.addEventListener('keydown', e => {
+  if (e.target.closest('input, select, textarea')) return;
+  if (e.key === 'ArrowLeft') go(-1);
+  if (e.key === 'ArrowRight') go(1);
+});
+
+renderAll();
+</script>
+</body>
+</html>

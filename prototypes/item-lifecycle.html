@@ -1,0 +1,723 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE · Lost &amp; Found: post, claim &amp; suspension rules</title>
+<style>
+  :root {
+    --accent: #2563eb; --accent-soft: #eff6ff;
+    --bg: #f8fafc; --card: #fff; --line: #e2e8f0; --muted: #64748b; --text: #0f172a;
+    --ok: #15803d; --ok-soft: #f0fdf4; --bad: #b91c1c; --bad-soft: #fef2f2;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { max-width: 1320px; margin: auto; padding: 28px 32px 4px; }
+  .proto { display: inline-block; font-size: 12px; font-weight: 600; color: var(--accent); border: 1px solid var(--accent); border-radius: 99px; padding: 1px 9px; margin-bottom: 8px; }
+  h1 { font-size: 24px; margin: 0 0 6px; }
+  .intro { color: var(--muted); max-width: 860px; margin: 0 0 4px; }
+  main { max-width: 1320px; margin: auto; padding: 16px 32px 48px; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; margin-bottom: 20px; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 18px 0 8px; }
+  h3:first-child { margin-top: 0; }
+  .empty { color: var(--muted); font-style: italic; margin: 4px 0; }
+
+  #result { border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; border: 1px solid var(--line); }
+  #result.ok { background: var(--ok-soft); border-color: #bbf7d0; }
+  #result.bad { background: var(--bad-soft); border-color: #fecaca; }
+  #result .head { font-weight: 600; margin-bottom: 2px; }
+  #result.ok .head { color: var(--ok); }
+  #result.bad .head { color: var(--bad); }
+  #result ul { margin: 4px 0 0; padding-left: 20px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  .yes { color: var(--ok); font-weight: 600; } .no { color: var(--bad); font-weight: 600; }
+
+  .item { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+  .item.changed { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .item-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .num { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .type { font-size: 12px; font-weight: 600; border: 1px solid var(--line); border-radius: 4px; padding: 0 6px; }
+  .badge { margin-left: auto; font-size: 12px; font-weight: 600; border-radius: 99px; padding: 1px 10px; }
+  .st-PENDING { background: #fef3c7; color: #92400e; }
+  .st-OPEN { background: #dcfce7; color: #166534; }
+  .st-CLAIMED { background: #dbeafe; color: #1e40af; }
+  .st-RETURNED, .st-CLOSED { background: #f1f5f9; color: #475569; }
+  .meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .claims { margin: 8px 0 0; padding-left: 18px; font-size: 14px; }
+  .claims li { margin-bottom: 4px; }
+  .cs { font-size: 12px; font-weight: 600; }
+  .cs-ACTIVE { color: #1e40af; } .cs-REJECTED { color: var(--bad); } .cs-ACCEPTED { color: var(--ok); }
+  .note { color: #334155; } .note i { color: var(--muted); }
+  .simple { margin: 0; padding-left: 18px; font-size: 14px; }
+  .clock { font-size: 14px; color: var(--muted); margin-bottom: 12px; }
+  .clock b { color: var(--text); }
+
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+  label { font-size: 13px; color: var(--muted); }
+  select, input[type=text] { font: inherit; font-size: 14px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  input[type=text] { flex: 1; min-width: 140px; }
+  button { font: inherit; font-size: 14px; background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+  button.ghost { background: #fff; color: var(--accent); border: 1px solid var(--accent); }
+  button:disabled { background: #cbd5e1; color: #fff; border-color: #cbd5e1; cursor: default; }
+  .actor-bar { background: var(--accent-soft); border-radius: 8px; padding: 10px 12px; margin-bottom: 4px; }
+  .actor-bar label { color: var(--accent); font-weight: 600; }
+  .hint { font-size: 12px; color: var(--muted); margin: 2px 0 8px; }
+
+  .tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+  .tab { background: none; color: var(--muted); border-radius: 6px 6px 0 0; padding: 6px 10px; border-bottom: 2px solid transparent; }
+  .tab.on { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  .watch { background: #fffbeb; border-left: 3px solid #f59e0b; padding: 8px 12px; font-size: 14px; border-radius: 4px; }
+  ol.steps { padding-left: 22px; }
+  ol.steps li { margin-bottom: 10px; }
+  .step { text-align: left; }
+  .exp { font-size: 12px; color: var(--bad); font-weight: 600; margin-left: 6px; }
+  .res { display: block; font-size: 13px; margin-top: 3px; }
+  .res.match { color: var(--ok); } .res.mismatch { color: var(--bad); font-weight: 600; }
+  .finished { color: var(--ok); font-weight: 600; }
+  .questions li { margin-bottom: 8px; font-size: 14px; }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="proto">THROWAWAY PROTOTYPE, not production code</span>
+  <h1>Lost &amp; Found: do the post, claim &amp; suspension rules hold up?</h1>
+  <p class="intro">
+    The question: <b>with the rules we've decided so far, can every realistic case play out sensibly, and is every illegal move refused?</b>
+    Pick who you're acting as, then press buttons (free play), or follow a guided walkthrough on the right.
+    Every click shows what changed (or why it was refused), and the full state redraws on the left.
+  </p>
+</header>
+
+<main>
+  <!-- LEFT: state -->
+  <div>
+    <section>
+      <h2>What just happened</h2>
+      <div id="result" class="ok"><div class="head">Ready</div>Nothing has happened yet. Make a post to begin.</div>
+      <div class="clock" id="clock"></div>
+
+      <h3>People</h3>
+      <div id="users"></div>
+
+      <h3>All posts (what the database holds)</h3>
+      <p class="hint">Claim notes are shown the way the person you're <b>acting as</b> would see them.</p>
+      <div id="items"></div>
+
+      <h3>Public listing (what anyone browsing without logging in sees)</h3>
+      <div id="public"></div>
+
+      <h3>Reported accounts</h3>
+      <div id="reports"></div>
+
+      <h3>Rejection notices (decided: kept, with a required reason)</h3>
+      <div id="notices"></div>
+    </section>
+  </div>
+
+  <!-- RIGHT: controls -->
+  <div>
+    <section>
+      <h2>Guided walkthroughs</h2>
+      <div id="walk"></div>
+    </section>
+
+    <section>
+      <h2>Free play</h2>
+      <div class="actor-bar row">
+        <label for="actor">Acting as</label>
+        <select id="actor"></select>
+        <span class="hint" id="actorInfo" style="margin:0"></span>
+      </div>
+
+      <h3>Posts</h3>
+      <div class="row">
+        <select id="ptype"><option value="FOUND">Found</option><option value="LOST">Lost</option></select>
+        <input type="text" id="ptitle" placeholder="Title, e.g. Blue umbrella">
+        <button data-do="create">Create post</button>
+      </div>
+      <div class="row">
+        <label for="item">Selected post</label>
+        <select id="item"></select>
+      </div>
+      <div class="row">
+        <input type="text" id="etitle" placeholder="New title">
+        <button data-do="edit">Edit post</button>
+      </div>
+      <div class="row">
+        <button data-do="approve">Approve post</button>
+        <input type="text" id="rreason" placeholder="Reason for rejecting">
+        <button data-do="reject">Reject post</button>
+      </div>
+      <div class="row">
+        <input type="text" id="cmsg" placeholder="Claim note: describe it / how to reach you">
+        <button data-do="claim" id="claimBtn">Claim</button>
+      </div>
+      <div class="row">
+        <button data-do="rejectClaim">Reject claim</button>
+        <button data-do="returned">Mark returned</button>
+        <button data-do="delete" class="ghost">Delete post</button>
+      </div>
+
+      <h3>Accounts</h3>
+      <div class="row">
+        <label for="rtarget">Report</label>
+        <select id="rtarget"></select>
+        <input type="text" id="repreason" placeholder="Reason (required)">
+        <button data-do="report">Report account</button>
+      </div>
+      <div class="row">
+        <label for="report">Review</label>
+        <select id="report"></select>
+        <select id="dur">
+          <option value="DISMISS">Dismiss report</option>
+          <option value="1">Suspend 1 day</option>
+          <option value="7">Suspend 7 days</option>
+          <option value="30">Suspend 30 days</option>
+          <option value="PERMANENT">Suspend permanently</option>
+        </select>
+        <button data-do="review">Submit review</button>
+      </div>
+
+      <h3>Time &amp; settings</h3>
+      <div class="row">
+        <button class="ghost" data-days="1">+1 day</button>
+        <button class="ghost" data-days="7">+7 days</button>
+        <button class="ghost" data-days="30">+30 days</button>
+        <label style="margin-left:8px"><input type="checkbox" id="noticesToggle" checked> Leave a rejection notice when a post is rejected</label>
+      </div>
+      <div class="row"><button class="ghost" data-do="reset">Reset everything</button></div>
+    </section>
+
+    <section>
+      <h2>Questions this prototype raised</h2>
+      <ol class="questions">
+        <li><b>Decided (Q13):</b> "Reject claim" counts as cleanup, so a suspended poster can still delete, mark returned, or reject a claim on their existing posts. (Walkthrough: <i>Suspension</i>)</li>
+        <li><b>Decided (Q14):</b> one strike per item. If your claim was rejected, you can't claim that item again. (Walkthrough: <i>False claim</i>)</li>
+        <li><b>Decided (Q15):</b> suspended Faculty can't approve or reject posts, and the Admin can't suspend themselves. (Walkthrough: <i>Suspended moderator</i>)</li>
+        <li><b>Decided (Q16):</b> there's no Closed status. Statuses are Pending, Open, Claimed and Returned, and a poster who no longer needs a post deletes it.</li>
+        <li><b>Decided (Q17):</b> a poster can't delete a post while someone has an active claim. They settle it first. The Admin can always delete. Deleting removes the post's claims too. (Walkthrough: <i>Deleting</i>)</li>
+        <li><b>Question 12, decided:</b> rejected posts are deleted, but leave a notice with a required reason. (The checkbox is kept so you can compare.)</li>
+      </ol>
+    </section>
+  </div>
+</main>
+
+<!-- ================= PURE LOGIC MODULE (no DOM in here) ================= -->
+<script>
+const LostFound = (() => {
+  const PERMANENT_DAYS = 36500; // "Permanent" is stored as a far-future date (~100 years)
+
+  function initialState() {
+    return {
+      today: 0,
+      users: {
+        alice: { name: 'Alice', role: 'STUDENT', suspendedUntil: null },
+        bob:   { name: 'Bob',   role: 'STUDENT', suspendedUntil: null },
+        erin:  { name: 'Erin',  role: 'STUDENT', suspendedUntil: null },
+        carol: { name: 'Prof. Carol', role: 'FACULTY', suspendedUntil: null },
+        dan:   { name: 'Prof. Dan',   role: 'FACULTY', suspendedUntil: null },
+        admin: { name: 'Admin', role: 'ADMIN', suspendedUntil: null },
+      },
+      items: [], claims: [], reports: [], notices: [],
+      nextId: { item: 1, claim: 1, report: 1, notice: 1 },
+      settings: { rejectionNotices: true },
+    };
+  }
+
+  const STATUS = { PENDING: 'Pending review', OPEN: 'Open', CLAIMED: 'Claimed', RETURNED: 'Returned' };
+  const isSuspended = (s, uid) => s.users[uid].suspendedUntil !== null && s.users[uid].suspendedUntil > s.today;
+  const isModerator = (s, uid) => ['FACULTY', 'ADMIN'].includes(s.users[uid].role);
+  const isAdmin = (s, uid) => s.users[uid].role === 'ADMIN';
+  const isPublic = item => ['OPEN', 'CLAIMED', 'RETURNED'].includes(item.status);
+  const claimLabel = item => item.type === 'FOUND' ? 'This is mine' : 'I found this';
+  const activeClaim = (s, itemId) => s.claims.find(c => c.itemId === itemId && c.status === 'ACTIVE');
+  const canSeeClaimNote = (s, claim, viewer) => {
+    const item = s.items.find(i => i.id === claim.itemId);
+    return isAdmin(s, viewer) || (item && item.owner === viewer);
+  };
+
+  function dispatch(state, action) {
+    const s = structuredClone(state);
+    const lines = [];
+    const no = why => ({ state, ok: false, lines: [why] });
+    const yes = () => ({ state: s, ok: true, lines });
+    const who = id => s.users[id].name;
+    const u = s.users[action.actor];
+    const sus = u ? isSuspended(s, action.actor) : false;
+    const item = action.itemId != null ? s.items.find(i => i.id === action.itemId) : undefined;
+    const label = it => `${it.type === 'FOUND' ? 'Found' : 'Lost'} post #${it.id} "${it.title}"`;
+    const NEED_ITEM = 'Pick a post first. (If you picked one, it may have been deleted.)';
+    const isOwner = item && item.owner === action.actor;
+
+    switch (action.type) {
+      case 'CREATE_POST': {
+        if (sus) return no(`${u.name} is suspended and cannot create posts.`);
+        const title = (action.title || '').trim();
+        if (!title) return no('A post needs a title.');
+        const it = { id: s.nextId.item++, type: action.itemType, title, owner: action.actor, status: 'PENDING' };
+        s.items.push(it);
+        lines.push(`${u.name} created ${label(it)}.`, 'It starts as Pending review and stays hidden from the public until a Faculty member or the Admin approves it.');
+        return yes();
+      }
+      case 'EDIT_POST': {
+        if (!item) return no(NEED_ITEM);
+        if (!isOwner) return no(`Only the person who posted it (${who(item.owner)}) can edit this post.`);
+        if (sus) return no(`${u.name} is suspended and cannot edit posts.`);
+        if (!['PENDING', 'OPEN'].includes(item.status)) return no(`This post is ${STATUS[item.status]}. Edits are locked once someone has claimed it.`);
+        const title = (action.title || '').trim();
+        if (!title) return no('Type the new title first.');
+        const old = item.title; item.title = title;
+        lines.push(`Title changed from "${old}" to "${title}".`);
+        if (item.status === 'OPEN') {
+          item.status = 'PENDING';
+          lines.push('Because it had already been approved, it went back to Pending review and is hidden from the public until it is approved again.');
+        }
+        return yes();
+      }
+      case 'APPROVE': {
+        if (!item) return no(NEED_ITEM);
+        if (!isModerator(s, action.actor)) return no('Only Faculty or the Admin can approve posts.');
+        if (sus) return no(`${u.name} is suspended and cannot moderate posts.`);
+        if (isOwner) return no('Nobody can approve their own post. Another Faculty member or the Admin has to do it.');
+        if (item.status !== 'PENDING') return no(`This post is ${STATUS[item.status]}, so it isn't waiting for review.`);
+        item.status = 'OPEN';
+        lines.push(`${u.name} approved ${label(item)}.`, 'It is now Open and visible to the public.');
+        return yes();
+      }
+      case 'REJECT_POST': {
+        if (!item) return no(NEED_ITEM);
+        if (!isModerator(s, action.actor)) return no('Only Faculty or the Admin can reject posts.');
+        if (sus) return no(`${u.name} is suspended and cannot moderate posts.`);
+        if (isOwner) return no('Nobody can reject their own post. Another Faculty member or the Admin has to do it.');
+        if (item.status !== 'PENDING') return no(`This post is ${STATUS[item.status]}, so it isn't waiting for review.`);
+        const reason = (action.reason || '').trim();
+        if (s.settings.rejectionNotices && !reason) return no('A reason is required when rejecting (rejection notices are switched on).');
+        const lostClaims = s.claims.filter(c => c.itemId === item.id).length;
+        s.items = s.items.filter(i => i.id !== item.id);
+        s.claims = s.claims.filter(c => c.itemId !== item.id);
+        lines.push(`${u.name} rejected ${label(item)}. The post was deleted.`);
+        if (lostClaims) lines.push(`${lostClaims} old claim record(s) on it were deleted too.`);
+        if (s.settings.rejectionNotices) {
+          s.notices.push({ id: s.nextId.notice++, to: item.owner, title: item.title, reason, by: action.actor, day: s.today });
+          lines.push(`${who(item.owner)} gets a notice: "Your post '${item.title}' was rejected: ${reason}".`);
+        } else {
+          lines.push(`${who(item.owner)} isn't told anything. The post just disappears from their list.`);
+        }
+        return yes();
+      }
+      case 'CLAIM': {
+        if (!item) return no(NEED_ITEM);
+        if (isOwner) return no("You can't claim your own post.");
+        if (sus) return no(`${u.name} is suspended and cannot claim items.`);
+        if (item.status === 'PENDING') return no('This post isn\'t approved yet, so it isn\'t publicly visible and can\'t be claimed.');
+        if (item.status !== 'OPEN') return no(`Only Open posts can be claimed. This one is ${STATUS[item.status]}.`);
+        const message = (action.message || '').trim();
+        if (!message) return no('The claim note is required: describe the item, or say how to reach you.');
+        const rejectedBefore = s.claims.some(c => c.itemId === item.id && c.claimant === action.actor && c.status === 'REJECTED');
+        if (rejectedBefore) return no(`${u.name}'s claim on this item was already rejected, so they can't claim it again.`);
+        s.claims.push({ id: s.nextId.claim++, itemId: item.id, claimant: action.actor, message, status: 'ACTIVE', day: s.today });
+        item.status = 'CLAIMED';
+        lines.push(`${u.name} clicked "${claimLabel(item)}" on ${label(item)}.`,
+                   `The post is now Claimed. ${who(item.owner)} sees "Claimed by ${u.name}" plus the private note.`);
+        return yes();
+      }
+      case 'REJECT_CLAIM': {
+        if (!item) return no(NEED_ITEM);
+        if (!isOwner && !isAdmin(s, action.actor)) return no(`Only the poster (${who(item.owner)}) or the Admin can reject a claim.`);
+        if (item.status !== 'CLAIMED') return no('There is no active claim on this post.');
+        const c = activeClaim(s, item.id);
+        c.status = 'REJECTED'; item.status = 'OPEN';
+        lines.push(`${u.name} rejected ${who(c.claimant)}'s claim. The claim is kept in the history, marked Rejected.`, 'The post is back to Open, so someone else can claim it.');
+        if (sus) lines.push(`Allowed even though ${u.name} is suspended, because settling an existing claim is a cleanup action.`);
+        return yes();
+      }
+      case 'MARK_RETURNED': {
+        if (!item) return no(NEED_ITEM);
+        if (!isOwner && !isAdmin(s, action.actor)) return no(`Only the poster (${who(item.owner)}) or the Admin can mark this as returned.`);
+        if (item.status !== 'CLAIMED') return no('Only a Claimed post can be marked Returned. Someone has to claim it first.');
+        const c = activeClaim(s, item.id);
+        c.status = 'ACCEPTED'; item.status = 'RETURNED';
+        lines.push(`${u.name} marked ${label(item)} as Returned. ${who(c.claimant)}'s claim is now Accepted.`);
+        if (sus) lines.push(`Allowed even though ${u.name} is suspended, because this is a cleanup action.`);
+        return yes();
+      }
+      case 'DELETE': {
+        if (!item) return no(NEED_ITEM);
+        if (!isOwner && !isAdmin(s, action.actor)) return no(`Only the poster (${who(item.owner)}) or the Admin can delete this post.`);
+        if (item.status === 'CLAIMED' && !isAdmin(s, action.actor)) return no('Someone has an active claim on this post. Settle the claim first: mark it Returned, or reject it.');
+        const n = s.claims.filter(c => c.itemId === item.id).length;
+        s.items = s.items.filter(i => i.id !== item.id);
+        s.claims = s.claims.filter(c => c.itemId !== item.id);
+        lines.push(`${u.name} deleted ${label(item)}.`);
+        if (n) lines.push(`${n} claim record(s) on it were deleted too.`);
+        if (sus) lines.push(`Allowed even though ${u.name} is suspended, because this is a cleanup action.`);
+        return yes();
+      }
+      case 'REPORT': {
+        const t = s.users[action.target];
+        if (!t) return no('Pick someone to report.');
+        if (action.target === action.actor) return no("You can't report yourself.");
+        if (sus) return no(`${u.name} is suspended and cannot report accounts.`);
+        const reason = (action.reason || '').trim();
+        if (!reason) return no('A reason is required to report an account.');
+        s.reports.push({ id: s.nextId.report++, reporter: action.actor, target: action.target, reason, status: 'PENDING', outcome: '' });
+        lines.push(`${u.name} reported ${t.name}: "${reason}". It's waiting for the Admin to review it.`);
+        return yes();
+      }
+      case 'REVIEW_REPORT': {
+        if (!isAdmin(s, action.actor)) return no('Only the Admin reviews reported accounts.');
+        const r = s.reports.find(x => x.id === action.reportId);
+        if (!r) return no('Pick a report first.');
+        if (r.status !== 'PENDING') return no('This report has already been reviewed.');
+        if (r.target === action.actor && action.decision !== 'DISMISS') return no('The Admin cannot suspend themselves, because nobody would be left to review reports.');
+        if (action.decision === 'DISMISS') {
+          r.status = 'DISMISSED'; r.outcome = 'Dismissed';
+          lines.push(`Admin dismissed the report against ${who(r.target)}. Nothing changes for them.`);
+        } else {
+          const days = action.decision === 'PERMANENT' ? PERMANENT_DAYS : Number(action.decision);
+          s.users[r.target].suspendedUntil = s.today + days;
+          r.status = 'SUSPENDED';
+          r.outcome = action.decision === 'PERMANENT' ? 'Suspended permanently' : `Suspended ${days} day(s)`;
+          lines.push(`Admin suspended ${who(r.target)}: ${r.outcome.toLowerCase()}.`,
+                     action.decision === 'PERMANENT'
+                       ? `Stored as "suspended until Day ${s.today + days}", a far-future date, so the same check covers it.`
+                       : `Suspended until Day ${s.today + days}. It lifts automatically after that.`);
+        }
+        return yes();
+      }
+      case 'ADVANCE_DAYS': {
+        const before = s.today;
+        s.today += action.days;
+        lines.push(`Time moved forward ${action.days} day(s): Day ${before} → Day ${s.today}.`);
+        for (const [id, x] of Object.entries(s.users)) {
+          if (x.suspendedUntil !== null && x.suspendedUntil > before && x.suspendedUntil <= s.today)
+            lines.push(`${x.name}'s suspension has ended. They can act normally again.`);
+        }
+        return yes();
+      }
+      case 'SET_NOTICES': {
+        s.settings.rejectionNotices = !!action.on;
+        lines.push(`Rejection notices switched ${action.on ? 'on' : 'off'}.`);
+        return yes();
+      }
+    }
+    return no('Unknown action.');
+  }
+
+  return { initialState, dispatch, isSuspended, isPublic, claimLabel, canSeeClaimNote, STATUS, PERMANENT_DAYS };
+})();
+</script>
+
+<!-- ================= PAGE SHELL ================= -->
+<script>
+const $ = id => document.getElementById(id);
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ROLE = { STUDENT: 'Student', FACULTY: 'Faculty', ADMIN: 'Admin' };
+const CLAIM_STATUS = { ACTIVE: 'Active', REJECTED: 'Rejected', ACCEPTED: 'Accepted (item returned)' };
+
+let state = LostFound.initialState();
+let last = null;
+let ui = { actor: 'alice', itemId: null, reportId: null };
+let activeTab = 0;
+let progress = null; // { tab, step, results: [] }
+
+const A = (actor, type, extra = {}) => ({ actor, type, ...extra });
+const SCENARIOS = [
+  { name: 'Happy path',
+    desc: 'Alice finds a wallet and posts it. It has to be approved before anyone can see or claim it. Bob proves it\'s his and gets it back.',
+    watch: 'Bob\'s first claim attempt is refused because the post is still Pending. Act as Erin and you\'ll see Bob\'s claim note is hidden from her.',
+    setup: [],
+    steps: [
+      { say: 'Alice posts a Found item: "Black wallet"', action: A('alice', 'CREATE_POST', { itemType: 'FOUND', title: 'Black wallet' }) },
+      { say: 'Bob tries to claim it straight away', expect: 'refused', action: A('bob', 'CLAIM', { itemId: 1, message: 'That\'s mine!' }) },
+      { say: 'Prof. Carol approves the post', action: A('carol', 'APPROVE', { itemId: 1 }) },
+      { say: 'Bob clicks "This is mine" with a note', action: A('bob', 'CLAIM', { itemId: 1, message: 'Brown leather inside, my student ID is in the front slot. Text me at 555-0101.' }) },
+      { say: 'Alice marks it Returned after the handoff', action: A('alice', 'MARK_RETURNED', { itemId: 1 }) },
+    ] },
+  { name: 'Lost item',
+    desc: 'Alice lost her keys and posts about it. Erin finds them. On a Lost post the Claim button reads "I found this" instead of "This is mine".',
+    watch: 'It\'s the same workflow and the same Claim record, only the wording differs. Does "Claimed" still read sensibly on a Lost post?',
+    setup: [A('alice', 'CREATE_POST', { itemType: 'LOST', title: 'Car keys with red lanyard' }), A('carol', 'APPROVE', { itemId: 1 })],
+    steps: [
+      { say: 'Erin clicks "I found this"', action: A('erin', 'CLAIM', { itemId: 1, message: 'Found them by the library printers. I\'ll leave them at the front desk.' }) },
+      { say: 'Alice marks them Returned', action: A('alice', 'MARK_RETURNED', { itemId: 1 }) },
+    ] },
+  { name: 'False claim',
+    desc: 'Alice posts a found hoodie. Bob claims it with a vague note. Alice rejects his claim, Bob tries again, and finally Erin (the real owner) claims it.',
+    watch: 'Only one claim can be active at a time. Rejected claims stay in the history, and that history is what stops Bob from claiming the same item again.',
+    setup: [A('alice', 'CREATE_POST', { itemType: 'FOUND', title: 'Gray hoodie' }), A('dan', 'APPROVE', { itemId: 1 })],
+    steps: [
+      { say: 'Bob claims it with a vague note', action: A('bob', 'CLAIM', { itemId: 1, message: 'yeah thats mine' }) },
+      { say: 'Erin tries to claim it while Bob\'s claim is active', expect: 'refused', action: A('erin', 'CLAIM', { itemId: 1, message: 'Mine, size M, paint stain on the left sleeve.' }) },
+      { say: 'Alice rejects Bob\'s claim', action: A('alice', 'REJECT_CLAIM', { itemId: 1 }) },
+      { say: 'Bob immediately tries to claim it again', expect: 'refused', action: A('bob', 'CLAIM', { itemId: 1, message: 'no really its mine' }) },
+      { say: 'Erin claims it with real details', action: A('erin', 'CLAIM', { itemId: 1, message: 'Size M, paint stain on the left sleeve. erin@campus.edu' }) },
+      { say: 'Alice marks it Returned', action: A('alice', 'MARK_RETURNED', { itemId: 1 }) },
+    ] },
+  { name: 'Editing',
+    desc: 'Editing an approved post sends it back for review. Once someone has claimed it, editing is locked.',
+    watch: 'After the edit, the post disappears from the public listing and can\'t be claimed until it\'s approved again.',
+    setup: [A('alice', 'CREATE_POST', { itemType: 'FOUND', title: 'Umbrela' }), A('carol', 'APPROVE', { itemId: 1 })],
+    steps: [
+      { say: 'Alice fixes the typo: "Umbrella"', action: A('alice', 'EDIT_POST', { itemId: 1, title: 'Umbrella' }) },
+      { say: 'Bob tries to claim it', expect: 'refused', action: A('bob', 'CLAIM', { itemId: 1, message: 'Mine, black with a wooden handle.' }) },
+      { say: 'Prof. Dan re-approves it', action: A('dan', 'APPROVE', { itemId: 1 }) },
+      { say: 'Bob claims it', action: A('bob', 'CLAIM', { itemId: 1, message: 'Mine, black with a wooden handle.' }) },
+      { say: 'Alice tries to edit it to "Black umbrella"', expect: 'refused', action: A('alice', 'EDIT_POST', { itemId: 1, title: 'Black umbrella' }) },
+      { say: 'Bob (not the poster) tries to edit it', expect: 'refused', action: A('bob', 'EDIT_POST', { itemId: 1, title: 'Bob\'s umbrella' }) },
+    ] },
+  { name: 'Deleting',
+    desc: "Bob claims Alice's wallet. Alice can't make his claim vanish by deleting the post. She has to settle it first. The Admin can always delete.",
+    watch: 'After Alice rejects the claim, the delete goes through and the claim history goes with it.',
+    setup: [A('alice', 'CREATE_POST', { itemType: 'FOUND', title: 'Red wallet' }), A('carol', 'APPROVE', { itemId: 1 }),
+            A('bob', 'CLAIM', { itemId: 1, message: 'Red wallet with a bus pass. bob@campus.edu' }),
+            A('erin', 'CREATE_POST', { itemType: 'FOUND', title: 'Spam spam spam' }), A('carol', 'APPROVE', { itemId: 2 }),
+            A('bob', 'CLAIM', { itemId: 2, message: 'whatever' })],
+    steps: [
+      { say: 'Alice tries to delete the claimed wallet post', expect: 'refused', action: A('alice', 'DELETE', { itemId: 1 }) },
+      { say: "Alice rejects Bob's claim", action: A('alice', 'REJECT_CLAIM', { itemId: 1 }) },
+      { say: 'Alice deletes the post', action: A('alice', 'DELETE', { itemId: 1 }) },
+      { say: "Admin deletes Erin's spam post, even though it is claimed", action: A('admin', 'DELETE', { itemId: 2 }) },
+    ] },
+  { name: 'Moderators',
+    desc: 'Faculty posts need approval too, and nobody can approve their own post.',
+    watch: 'Prof. Carol can\'t approve her own post, and a Student can\'t approve anything.',
+    setup: [],
+    steps: [
+      { say: 'Prof. Carol posts a found laptop charger', action: A('carol', 'CREATE_POST', { itemType: 'FOUND', title: 'Laptop charger (USB-C)' }) },
+      { say: 'Prof. Carol tries to approve her own post', expect: 'refused', action: A('carol', 'APPROVE', { itemId: 1 }) },
+      { say: 'Bob (a Student) tries to approve it', expect: 'refused', action: A('bob', 'APPROVE', { itemId: 1 }) },
+      { say: 'Prof. Dan approves it', action: A('dan', 'APPROVE', { itemId: 1 }) },
+    ] },
+  { name: 'Rejection',
+    desc: 'A junk post gets rejected and deleted. This is open Question 12: should the poster be told why?',
+    watch: 'Run it once as is, then untick "Leave a rejection notice" in Free play, restart, and compare what Alice gets.',
+    setup: [],
+    steps: [
+      { say: 'Alice posts "asdf test"', action: A('alice', 'CREATE_POST', { itemType: 'LOST', title: 'asdf test' }) },
+      { say: 'Prof. Carol rejects it: "Not a real item"', action: A('carol', 'REJECT_POST', { itemId: 1, reason: 'Not a real item' }) },
+    ] },
+  { name: 'Suspension',
+    desc: 'Alice gets reported and suspended for 7 days while Bob has an active claim on one of her posts.',
+    watch: 'Alice can\'t add anything new (posts, edits, reports), but she can still settle her existing post: she rejects Bob\'s false claim, then marks it returned to Erin. Then time passes and she can post again.',
+    setup: [A('alice', 'CREATE_POST', { itemType: 'FOUND', title: 'Water bottle' }), A('carol', 'APPROVE', { itemId: 1 }),
+            A('bob', 'CLAIM', { itemId: 1, message: 'its mine' })],
+    steps: [
+      { say: 'Erin reports Alice: "Posting fake items"', action: A('erin', 'REPORT', { target: 'alice', reason: 'Posting fake items' }) },
+      { say: 'Admin suspends Alice for 7 days', action: A('admin', 'REVIEW_REPORT', { reportId: 1, decision: '7' }) },
+      { say: 'Alice tries to create a new post', expect: 'refused', action: A('alice', 'CREATE_POST', { itemType: 'LOST', title: 'Headphones' }) },
+      { say: 'Alice tries a revenge report on Erin', expect: 'refused', action: A('alice', 'REPORT', { target: 'erin', reason: 'She reported me' }) },
+      { say: 'Alice tries to edit her post', expect: 'refused', action: A('alice', 'EDIT_POST', { itemId: 1, title: 'Blue water bottle' }) },
+      { say: 'Alice rejects Bob\'s vague claim (cleanup is allowed)', action: A('alice', 'REJECT_CLAIM', { itemId: 1 }) },
+      { say: 'Erin claims the bottle with real details', action: A('erin', 'CLAIM', { itemId: 1, message: 'Blue Hydro Flask with a cat sticker. erin@campus.edu' }) },
+      { say: 'Alice marks the bottle Returned (cleanup is allowed)', action: A('alice', 'MARK_RETURNED', { itemId: 1 }) },
+      { say: 'Seven days pass', action: A('admin', 'ADVANCE_DAYS', { days: 7 }) },
+      { say: 'Alice creates a new post', action: A('alice', 'CREATE_POST', { itemType: 'LOST', title: 'Headphones' }) },
+    ] },
+  { name: 'Suspended moderator',
+    desc: 'Prof. Carol is suspended for a day. Other moderators carry on. The Admin is reported too, but can\'t suspend themselves.',
+    watch: 'Nothing gets stuck: Prof. Dan approves the post Carol couldn\'t.',
+    setup: [A('alice', 'CREATE_POST', { itemType: 'FOUND', title: 'Scientific calculator' })],
+    steps: [
+      { say: 'Bob reports Prof. Carol: "Rejecting posts unfairly"', action: A('bob', 'REPORT', { target: 'carol', reason: 'Rejecting posts unfairly' }) },
+      { say: 'Admin suspends Prof. Carol for 1 day', action: A('admin', 'REVIEW_REPORT', { reportId: 1, decision: '1' }) },
+      { say: 'Prof. Carol tries to approve Alice\'s post', expect: 'refused', action: A('carol', 'APPROVE', { itemId: 1 }) },
+      { say: 'Prof. Dan approves it instead', action: A('dan', 'APPROVE', { itemId: 1 }) },
+      { say: 'Erin reports the Admin: "Too strict"', action: A('erin', 'REPORT', { target: 'admin', reason: 'Too strict' }) },
+      { say: 'Admin tries to suspend themselves for 7 days', expect: 'refused', action: A('admin', 'REVIEW_REPORT', { reportId: 2, decision: '7' }) },
+      { say: 'Admin dismisses the report instead', action: A('admin', 'REVIEW_REPORT', { reportId: 2, decision: 'DISMISS' }) },
+    ] },
+  { name: 'Permanent ban',
+    desc: 'Bob is permanently suspended. "Permanent" is stored as a date about 100 years away, so one simple check handles every duration.',
+    watch: 'Even after 30 days have passed, Bob still can\'t post.',
+    setup: [],
+    steps: [
+      { say: 'Erin reports Bob: "Harassing claimants"', action: A('erin', 'REPORT', { target: 'bob', reason: 'Harassing claimants' }) },
+      { say: 'Admin suspends Bob permanently', action: A('admin', 'REVIEW_REPORT', { reportId: 1, decision: 'PERMANENT' }) },
+      { say: '30 days pass', action: A('admin', 'ADVANCE_DAYS', { days: 30 }) },
+      { say: 'Bob tries to create a post', expect: 'refused', action: A('bob', 'CREATE_POST', { itemType: 'FOUND', title: 'Calculator' }) },
+    ] },
+];
+
+// ---------- running actions ----------
+function snapshotItems(s) {
+  const m = new Map();
+  for (const it of s.items) m.set(it.id, JSON.stringify([it, s.claims.filter(c => c.itemId === it.id)]));
+  return m;
+}
+function run(action, onResult) {
+  const before = snapshotItems(state);
+  const r = LostFound.dispatch(state, action);
+  state = r.state;
+  if (onResult) onResult(r); // let the walkthrough record the result BEFORE re-rendering
+  const after = snapshotItems(state);
+  const changed = new Set([...after].filter(([id, v]) => before.get(id) !== v).map(([id]) => id));
+  if (r.ok && action.type === 'CREATE_POST') ui.itemId = state.items[state.items.length - 1].id;
+  if (r.ok && action.type === 'REPORT') ui.reportId = state.reports[state.reports.length - 1].id;
+  last = { ok: r.ok, lines: r.lines, changed };
+  render();
+  return r;
+}
+
+// ---------- rendering ----------
+const name = id => state.users[id].name;
+function suspensionText(u) {
+  if (u.suspendedUntil === null) return '—';
+  if (u.suspendedUntil <= state.today) return `<span style="color:var(--muted)">ended Day ${u.suspendedUntil}</span>`;
+  if (u.suspendedUntil >= LostFound.PERMANENT_DAYS) return '<span class="no">Permanent</span>';
+  return `<span class="no">until Day ${u.suspendedUntil}</span>`;
+}
+function render() {
+  // result banner
+  const res = $('result');
+  if (last) {
+    res.className = last.ok ? 'ok' : 'bad';
+    res.innerHTML = `<div class="head">${last.ok ? '✓ Done' : '✗ Refused'}</div><ul>${last.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>`;
+  }
+  $('clock').innerHTML = `Today is <b>Day ${state.today}</b>`;
+
+  // users
+  $('users').innerHTML = `<table><tr><th>Person</th><th>Role</th><th>Suspended</th><th>Can create posts?</th></tr>${
+    Object.entries(state.users).map(([id, u]) => `<tr><td>${esc(u.name)}</td><td>${ROLE[u.role]}</td><td>${suspensionText(u)}</td><td>${
+      LostFound.isSuspended(state, id) ? '<span class="no">No</span>' : '<span class="yes">Yes</span>'}</td></tr>`).join('')}</table>`;
+
+  // items
+  $('items').innerHTML = state.items.length ? state.items.map(it => {
+    const claims = state.claims.filter(c => c.itemId === it.id);
+    const cl = claims.map(c => `<li><b>${esc(name(c.claimant))}</b> <span class="cs cs-${c.status}">${CLAIM_STATUS[c.status]}</span> · Day ${c.day}<br><span class="note">${
+      LostFound.canSeeClaimNote(state, c, ui.actor) ? `“${esc(c.message)}”` : `<i>Note hidden from ${esc(name(ui.actor))}. Only the poster and the Admin can read it.</i>`}</span></li>`).join('');
+    return `<div class="item ${last && last.changed.has(it.id) ? 'changed' : ''}">
+      <div class="item-top"><span class="num">#${it.id}</span><span class="type">${it.type === 'FOUND' ? 'Found' : 'Lost'}</span><b>${esc(it.title)}</b><span class="badge st-${it.status}">${LostFound.STATUS[it.status]}</span></div>
+      <div class="meta">Posted by ${esc(name(it.owner))} · ${LostFound.isPublic(it) ? 'visible to the public' : 'hidden from the public'} · claim button reads “${LostFound.claimLabel(it)}”</div>
+      ${claims.length ? `<ul class="claims">${cl}</ul>` : ''}
+    </div>`;
+  }).join('') : '<p class="empty">No posts yet.</p>';
+
+  // public
+  const pub = state.items.filter(LostFound.isPublic);
+  $('public').innerHTML = pub.length
+    ? `<ul class="simple">${pub.map(it => `<li>${it.type === 'FOUND' ? 'Found' : 'Lost'}: ${esc(it.title)} <span style="color:var(--muted)">(${LostFound.STATUS[it.status]})</span></li>`).join('')}</ul>`
+    : '<p class="empty">Nothing is publicly visible.</p>';
+
+  // reports
+  $('reports').innerHTML = state.reports.length
+    ? `<ul class="simple">${state.reports.map(r => `<li>#${r.id}: ${esc(name(r.reporter))} reported <b>${esc(name(r.target))}</b>: “${esc(r.reason)}” · <i>${r.status === 'PENDING' ? 'Waiting for Admin' : esc(r.outcome)}</i></li>`).join('')}</ul>`
+    : '<p class="empty">No reports.</p>';
+
+  // notices
+  $('notices').innerHTML = state.notices.length
+    ? `<ul class="simple">${state.notices.map(n => `<li>To ${esc(name(n.to))}: “Your post '${esc(n.title)}' was rejected by ${esc(name(n.by))}: ${esc(n.reason)}”</li>`).join('')}</ul>`
+    : `<p class="empty">None. (Notices are currently switched <b>${state.settings.rejectionNotices ? 'on' : 'off'}</b>.)</p>`;
+
+  renderControls();
+  renderWalk();
+}
+
+function opts(list, selected) {
+  return list.map(([v, t]) => `<option value="${esc(v)}" ${String(v) === String(selected) ? 'selected' : ''}>${esc(t)}</option>`).join('');
+}
+function renderControls() {
+  const users = Object.entries(state.users).map(([id, u]) => [id, `${u.name} (${ROLE[u.role]})`]);
+  $('actor').innerHTML = opts(users, ui.actor);
+  $('actorInfo').textContent = LostFound.isSuspended(state, ui.actor) ? 'This person is suspended' : '';
+  if (!state.items.some(i => i.id === ui.itemId)) ui.itemId = state.items.length ? state.items[0].id : null;
+  $('item').innerHTML = state.items.length
+    ? opts(state.items.map(i => [i.id, `#${i.id} ${i.title} (${LostFound.STATUS[i.status]})`]), ui.itemId)
+    : '<option value="">No posts yet</option>';
+  const sel = state.items.find(i => i.id === ui.itemId);
+  $('claimBtn').textContent = sel ? `Claim: "${LostFound.claimLabel(sel)}"` : 'Claim';
+  const tgt = $('rtarget').value || 'bob';
+  $('rtarget').innerHTML = opts(users, tgt);
+  if (!state.reports.some(r => r.id === ui.reportId)) ui.reportId = state.reports.length ? state.reports[0].id : null;
+  $('report').innerHTML = state.reports.length
+    ? opts(state.reports.map(r => [r.id, `#${r.id} against ${name(r.target)} (${r.status === 'PENDING' ? 'waiting' : r.outcome})`]), ui.reportId)
+    : '<option value="">No reports yet</option>';
+  $('noticesToggle').checked = state.settings.rejectionNotices;
+}
+
+function renderWalk() {
+  const sc = SCENARIOS[activeTab];
+  const p = progress && progress.tab === activeTab ? progress : null;
+  const tabs = SCENARIOS.map((s, i) => `<button class="tab ${i === activeTab ? 'on' : ''}" data-tab="${i}">${esc(s.name)}</button>`).join('');
+  const steps = sc.steps.map((st, i) => {
+    const done = p && i < p.step, current = p && i === p.step;
+    let res = '';
+    if (done) {
+      const r = p.results[i];
+      const expectedOk = st.expect !== 'refused';
+      const match = r.ok === expectedOk;
+      res = `<span class="res ${match ? 'match' : 'mismatch'}">${r.ok ? '✓ Done' : '✗ Refused'}${match ? ', as expected' : ', NOT what the rules intended!'}: ${esc(r.lines[0])}</span>`;
+    }
+    return `<li><button class="step ${done ? 'ghost' : ''}" data-step="${i}" ${current ? '' : 'disabled'}>${esc(st.say)}</button>${st.expect === 'refused' ? '<span class="exp">should be refused</span>' : ''}${res}</li>`;
+  }).join('');
+  $('walk').innerHTML = `<div class="tabs">${tabs}</div>
+    <p style="margin-top:0">${esc(sc.desc)}</p>
+    <p class="watch"><b>Watch for:</b> ${esc(sc.watch)}</p>
+    <button data-start="1">${p ? 'Restart' : 'Start'} this walkthrough</button>
+    <span class="hint">&nbsp;Starting resets everything to a fresh state.</span>
+    <ol class="steps">${steps}</ol>
+    ${p && p.step === sc.steps.length ? '<p class="finished">Walkthrough finished. Keep poking at it in free play, or restart.</p>' : ''}`;
+}
+
+// ---------- events ----------
+function freeAction(kind) {
+  const actor = ui.actor, itemId = ui.itemId;
+  switch (kind) {
+    case 'create': { const r = run(A(actor, 'CREATE_POST', { itemType: $('ptype').value, title: $('ptitle').value })); if (r.ok) $('ptitle').value = ''; return; }
+    case 'edit': return run(A(actor, 'EDIT_POST', { itemId, title: $('etitle').value }));
+    case 'approve': return run(A(actor, 'APPROVE', { itemId }));
+    case 'reject': return run(A(actor, 'REJECT_POST', { itemId, reason: $('rreason').value }));
+    case 'claim': return run(A(actor, 'CLAIM', { itemId, message: $('cmsg').value }));
+    case 'rejectClaim': return run(A(actor, 'REJECT_CLAIM', { itemId }));
+    case 'returned': return run(A(actor, 'MARK_RETURNED', { itemId }));
+    case 'delete': return run(A(actor, 'DELETE', { itemId }));
+    case 'report': return run(A(actor, 'REPORT', { target: $('rtarget').value, reason: $('repreason').value }));
+    case 'review': return run(A(actor, 'REVIEW_REPORT', { reportId: ui.reportId, decision: $('dur').value }));
+    case 'reset':
+      state = LostFound.initialState(); progress = null; ui = { actor: 'alice', itemId: null, reportId: null };
+      last = { ok: true, lines: ['Everything reset to a fresh state.'], changed: new Set() };
+      return render();
+  }
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.do) return freeAction(b.dataset.do);
+  if (b.dataset.days) return run(A(ui.actor, 'ADVANCE_DAYS', { days: Number(b.dataset.days) }));
+  if (b.dataset.tab) { activeTab = Number(b.dataset.tab); return renderWalk(); }
+  if (b.dataset.start) {
+    const keepNotices = state.settings.rejectionNotices;
+    state = LostFound.initialState();
+    state.settings.rejectionNotices = keepNotices;
+    const sc = SCENARIOS[activeTab];
+    for (const a of sc.setup) state = LostFound.dispatch(state, a).state;
+    progress = { tab: activeTab, step: 0, results: [] };
+    ui = { actor: sc.steps[0].action.actor, itemId: state.items.length ? state.items[0].id : null, reportId: null };
+    last = { ok: true, lines: [`Walkthrough "${sc.name}" started from a fresh state.`, ...(sc.setup.length ? [`Already set up: ${state.items.map(i => `"${i.title}" (${LostFound.STATUS[i.status]})`).join(', ')}.`] : [])], changed: new Set() };
+    return render();
+  }
+  if (b.dataset.step) {
+    const sc = SCENARIOS[progress.tab];
+    const st = sc.steps[progress.step];
+    if (st.action.type !== 'ADVANCE_DAYS') ui.actor = st.action.actor;
+    if (st.action.itemId != null) ui.itemId = st.action.itemId;
+    const i = progress.step;
+    run(st.action, r => { progress.results[i] = r; progress.step++; });
+  }
+});
+
+$('actor').addEventListener('change', e => { ui.actor = e.target.value; render(); });
+$('item').addEventListener('change', e => { ui.itemId = Number(e.target.value); renderControls(); });
+$('report').addEventListener('change', e => { ui.reportId = Number(e.target.value); });
+$('noticesToggle').addEventListener('change', e => run(A(ui.actor, 'SET_NOTICES', { on: e.target.checked })));
+
+render();
+</script>
+</body>
+</html>

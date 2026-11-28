@@ -1,0 +1,19 @@
+/* Layout D: dark left side menu beside the content area. */
+.side-rail {
+  width: 220px;
+  min-height: 100vh;
+}
+
+.side-rail .nav-link,
+#top-menu .nav-link {
+  color: #adb5bd;
+  border-radius: 6px;
+}
+
+.side-rail .nav-link.active,
+.side-rail .nav-link:hover,
+#top-menu .nav-link.active,
+#top-menu .nav-link:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
