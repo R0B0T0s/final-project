@@ -309,3 +309,38 @@ days and then 1 day without shortening the ban, the suspension banner, blocked
 post/edit/claim/report, delete, mark returned and reject claim still working, a
 suspended Faculty member unable to moderate, Dismiss-only for reports about the Admin,
 the permanent wording, and an expired suspension no longer blocking.
+
+## 10. Phase 10: Demo seed command and final README (2026-11-28)
+
+**Prompt:**
+> /implement @prd/lost-and-found.md @plans/lost-and-found.md Implement phase 10
+
+**Result:** A `seed_demo` management command that creates four demo Students (alex,
+bella, chris, dana) and two Faculty (prof_lee, prof_kim) with the password
+`demo-pass-123`, plus 20 items across every status and campus location. Each item is
+created as Pending and then moved to its final state only through the Item model methods
+(`approve`, `claim`, `mark_returned`, `reject_claim`, `reject`), so the demo can't show
+an impossible state. The data includes active, rejected and accepted claims, a
+rejection notice, a pending report filed through `AccountReport.file` and an unused
+invite code from the Admin. Posting times are spread out so sorting is visible. The
+command:
+- refuses to run with DEBUG off
+- requires an existing Admin (created with `createsuperuser`)
+- runs in one transaction
+- does nothing on a second run if the demo users already exist
+Two behaviors were built test-first:
+- running the seed twice doesn't duplicate data or error
+- the seed refuses to run when DEBUG is off and creates nothing
+Normal tests cover full status/location/scenario coverage and the missing-Admin error.
+The README gained the seed step, a demo-accounts table describing what each account
+shows, and how to start over with a fresh database.
+
+**My review:** Approved the two TDD behaviors and each RED test before implementation.
+For the idempotency test, the AI first added an empty command and an "items were
+created" assertion so the test failed on an assertion rather than passing trivially.
+I agreed that a second run skips instead of wiping and rebuilding, and that the
+command requires an Admin first. Verified in the browser: the seeded listing and
+statuses, alex's My posts badge and rejection notice, claim notes for posters, My
+claims statuses, the review queue (prof_kim unable to review their own post), the
+Admin's pending report and unused invite code, and that re-running the seed changes
+nothing.
